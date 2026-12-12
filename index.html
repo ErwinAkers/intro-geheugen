@@ -84,6 +84,13 @@ details ol{padding-left:20px}
 .meter div.done i{width:100%}
 .meterlbl{display:flex;gap:6px;font-size:13px;color:var(--mute)}
 .meterlbl span{flex:var(--w)}
+.qm{border:2px dashed #ffffff55;border-radius:14px;padding:10px 14px;margin:14px 0 4px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center}
+.qm .lbl{font-size:13px;color:var(--mute);grid-column:1/-1}
+.qm .song{font-size:18px;font-weight:700;overflow-wrap:anywhere}
+.qm .song span{font-weight:400;color:var(--mute)}
+.qm .qy{font-size:15px;color:var(--mute)}
+.qm .qy b{font-family:Bungee,sans-serif;font-weight:400;color:var(--sun);font-size:20px}
+.qm.closed .song,.qm.closed .qy{display:none}
 .status{font-size:20px;font-weight:700;min-height:2.6em;margin:8px 0}
 .ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .pads{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));margin-top:22px}
@@ -341,6 +348,11 @@ details ol{padding-left:20px}
       <div>
         <div class="meter" id="meter"></div>
         <div class="meterlbl" id="meterlbl"></div>
+        <div class="qm" id="qm" aria-live="polite">
+          <div class="lbl">Alleen voor de spelleider</div>
+          <div><div class="song" id="qmSong"></div><div class="qy" id="qmYear"></div></div>
+          <button class="ghost sm" id="qmBtn"></button>
+        </div>
         <div class="status" id="status" aria-live="polite"></div>
         <div class="ctl" id="ctl"></div>
         <div id="revealBox"></div>
@@ -1076,9 +1088,22 @@ function next(){
   G.i++; newSong();
 }
 
+/* ---------- Spelleiderkaart: titel altijd, jaartal pas na een goed antwoord ---------- */
+let qmOpen = store.get("ig-qm", true);
+function drawQM(){
+  const s=G.songs[G.i], ph=G.phase, box=$("qm");
+  box.classList.toggle("closed",!qmOpen);
+  $("qmBtn").textContent = qmOpen ? "Verberg" : "Toon antwoord";
+  $("qmSong").innerHTML = `${esc(s.t)} <span>· ${esc(s.a)}</span>`;
+  const showYear = (ph==="year" || ph==="reveal") && s.y;
+  $("qmYear").innerHTML = !s.y ? "Jaartal onbekend" : showYear ? `Jaartal: <b>${s.y}</b>` : "Jaartal: zichtbaar zodra iemand de titel goed heeft";
+}
+$("qmBtn").onclick=()=>{ qmOpen=!qmOpen; store.set("ig-qm",qmOpen); if(G) drawQM() };
+
 function setStatus(t){ $("status").innerHTML = t }
 function render(){
   if(!G) return;
+  drawQM();
   const ph = G.phase, cur = G.i%players.length;
   const name = i => `<span style="color:${COLORS[i]}">${esc(players[i])}</span>`;
   for(let i=0;i<players.length;i++){
@@ -1113,7 +1138,7 @@ function render(){
       setStatus(`Goed geraden! ${w.map(name).join(", ")} ${w.length>1?"raden":"raadt"} nu het jaartal op de telefoon…`);
       c=`<button class="ghost" id="bYearSkip">Niet langer wachten</button>`;
     } else {
-      setStatus(`Goed, ${name(w[0])}! +${G.right.get(w[0])} pt. In welk jaar kwam dit nummer uit? (+1 als het precies klopt, +½ als je er hooguit 2 jaar naast zit)`);
+      setStatus(`Goed, ${name(w[0])}! +${G.right.get(w[0])} pt. Noem hardop het jaartal, dan vult de spelleider het in. (+1 als het precies klopt, +½ als je er hooguit 2 jaar naast zit)`);
       c=`<div class="yearbox"><button class="step" data-d="-1" aria-label="Jaar eerder">−</button><input id="yIn" type="number" inputmode="numeric" min="1950" max="2030" aria-label="Jaartal" placeholder="jaar"><button class="step" data-d="1" aria-label="Jaar later">+</button></div>
          <button class="acc big" id="bYear">Bevestig</button><button class="ghost" id="bYearNo">Weet ik niet</button>`;
     }
