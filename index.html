@@ -744,6 +744,9 @@ function drawRemotes(){
 $("rlist").onclick=e=>{const i=e.target.dataset.kick; if(i===undefined)return; const r=remotes[+i];
   try{ r.conn&&r.conn.send({type:"kicked"}); r.conn&&setTimeout(()=>r.conn.close(),300) }catch{} remotes.splice(+i,1); drawRemotes()};
 function onPlayerConn(conn){
+  // als een telefoon de verbinding niet rond krijgt, laat dat zien (meestal: ander netwerk)
+  const slow=setTimeout(()=>{ if(!conn.open) $("roomState").textContent="Een telefoon probeerde mee te doen, maar kon niet verbinden. Vraag diegene om op hetzelfde wifi-netwerk te gaan en het opnieuw te proberen." },12000);
+  conn.on("open",()=>clearTimeout(slow));
   conn.on("data",d=>{
     if(!d || typeof d!=="object") return;
     let i = remotes.findIndex(r=>r.conn===conn);
@@ -751,10 +754,11 @@ function onPlayerConn(conn){
       const name = String(d.name||"").trim().slice(0,18) || "Speler";
       i = remotes.findIndex(r=>r.pid===d.pid);
       if(i<0){
-        if(G && G.remote) return conn.send({type:"refuse",msg:"Het spel is al begonnen. Wacht tot het volgende spel."});
         if(remotes.length>=8) return conn.send({type:"refuse",msg:"De kamer is vol (8 spelers)."});
         remotes.push({pid:String(d.pid), name, conn}); i=remotes.length-1;
-      } else { remotes[i].conn=conn; if(!G) remotes[i].name=name }
+        // tijdens een lopend spel: direct meedoen, beginnend met 0 punten
+        if(G && G.remote && !G.over && i===players.length){ players.push(name); G.score.push(0); drawPads(); drawScore(); render() }
+      } else { remotes[i].conn=conn; if(!G || G.over) remotes[i].name=name }
       drawRemotes(); sendView(i); return;
     }
     if(i<0 || !G || !G.remote) return;
@@ -770,7 +774,7 @@ function sendTo(i,msg){ if(online(i)) try{ remotes[i].conn.send(msg) }catch{} }
 /* wat de telefoon van speler i moet laten zien */
 function phoneView(i){
   const base = {name:remotes[i]?remotes[i].name:"", color:COLORS[i], score:G&&G.remote?fmt(G.score[i]):"0"};
-  if(!G || !G.remote) return {...base, msg:"Je doet mee! Wacht tot de quizmaster het spel start."};
+  if(!G || !G.remote || i>=G.score.length) return {...base, score:"0", msg: G&&G.over ? "Je doet mee! Je speelt mee vanaf het volgende spel." : "Je doet mee! Wacht tot de quizmaster het spel start."};
   if(G.over){
     const rank = [...G.score].sort((a,b)=>b-a).indexOf(G.score[i])+1, ties = G.score.filter(x=>x===G.score[i]).length;
     return {...base, msg: rank===1 ? (ties>1 ? "Gelijkspel! Je deelt de eerste plaats." : "🏆 Jij hebt gewonnen!") : `Afgelopen! Je bent ${rank}e geworden.`};
@@ -837,7 +841,7 @@ function onLost(first,noRoom){
   if(!myCode) return;
   if(first){
     $("jGo").disabled=false; $("jGo").textContent="Doe mee";
-    $("jErr").innerHTML=`<div class="err">${noRoom?"Deze code bestaat niet (meer). Controleer de code.":"Verbinden lukt niet. Probeer het opnieuw."}</div>`;
+    $("jErr").innerHTML=`<div class="err">${noRoom?"Deze code bestaat niet (meer). Controleer de code.":"Verbinden lukt niet. Zit je op hetzelfde wifi-netwerk als de spelleider? Met mobiele data lukt het soms niet. Probeer het daarna opnieuw."}</div>`;
     myCode=""; return;
   }
   $("phMsg").textContent="Verbinding kwijt. Opnieuw verbinden…";
