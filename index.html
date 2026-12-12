@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Intro Geheugen</title>
+<meta name="description" content="Muziek-introquiz voor meerdere spelers met hits uit 1960 t/m 2010. Speel op één scherm of ieder op een eigen telefoon.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Intro Geheugen">
+<meta name="theme-color" content="#0f3b3a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f3b3a;--deep:#0a2a29;--card:#14504e;--ink:#fdf3e1;--mute:#b9d3cf;--acc:#ff5a8a;--sun:#ffcf3f;--ok:#7be0a6;--bad:#ff7a6b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "DM Sans",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+h1,h2,.disp{font-family:Bungee,Impact,sans-serif;font-weight:400;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,6vw,52px);color:var(--sun)}
+h2{font-size:clamp(22px,3.5vw,30px)}
+main{max-width:1100px;margin:0 auto;padding:20px 16px 48px}
+header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:space-between;margin-bottom:18px}
+button,input,select,textarea{font:inherit;font-size:16px}
+button{min-height:44px;border:0;border-radius:12px;padding:10px 18px;background:var(--ink);color:var(--deep);font-weight:700;cursor:pointer}
+button:hover{filter:brightness(1.07)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.acc{background:var(--acc);color:#fff}
+button.sun{background:var(--sun);color:var(--deep)}
+button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px #ffffff40}
+button.big{font-size:20px;padding:16px 26px}
+button.sm{min-height:36px;padding:6px 12px;font-size:15px}
+:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+input,select,textarea{min-height:44px;border-radius:10px;border:2px solid #ffffff30;background:var(--deep);color:var(--ink);padding:8px 12px;width:100%}
+textarea{min-height:90px;font-family:ui-monospace,monospace;font-size:13px}
+.screen{display:none}.screen.on{display:block}
+.panel{background:var(--card);border-radius:20px;padding:20px}
+.grid{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+label.t{display:block;font-weight:700;margin:14px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:var(--deep);color:var(--ink);box-shadow:inset 0 0 0 2px #ffffff30;font-weight:500}
+.chip[aria-pressed=true]{background:var(--sun);color:var(--deep);box-shadow:none;font-weight:700}
+.plist{display:grid;gap:8px;margin-top:12px}
+.prow{display:grid;grid-template-columns:20px minmax(0,1fr) 54px 44px;gap:8px;align-items:center}
+.prow.rem{grid-template-columns:20px minmax(0,1fr) auto 44px;background:var(--deep);border-radius:10px;padding:6px 8px}
+.dot{width:20px;height:20px;border-radius:50%}
+.key{font-family:Bungee,sans-serif;text-align:center;background:var(--deep);border-radius:8px;padding:9px 0;font-size:14px}
+.x{padding:0;width:44px;background:transparent;color:var(--mute);box-shadow:inset 0 0 0 2px #ffffff25}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:24px;align-items:center;margin-bottom:22px}
+@media(max-width:720px){.hero{grid-template-columns:1fr}.hero svg{max-width:260px;margin:0 auto}}
+.hero p{font-size:17px;max-width:60ch}
+.rules{margin:10px 0 0;padding-left:20px;color:var(--mute)}
+.note{background:var(--deep);border-radius:12px;padding:10px 14px;font-size:15px;margin-top:12px}
+.note.warn{box-shadow:inset 4px 0 0 var(--sun)}
+.note.good{box-shadow:inset 4px 0 0 var(--ok)}
+details.panel{margin-top:18px}
+details summary{cursor:pointer;font-family:Bungee,sans-serif;font-size:20px;list-style:none;display:flex;justify-content:space-between;gap:10px;align-items:center}
+details summary::after{content:"+";font-size:26px}
+details[open] summary::after{content:"–"}
+details ol{padding-left:20px}
+.songs{display:grid;gap:6px;margin-top:10px;max-height:340px;overflow:auto}
+.srow{display:grid;grid-template-columns:44px minmax(0,1fr) 74px auto;gap:10px;align-items:center;background:var(--deep);border-radius:10px;padding:6px 8px;font-size:15px}
+.srow img{width:44px;height:44px;border-radius:6px;background:#000}
+.srow input{min-height:36px;padding:4px 8px;font-size:15px}
+.srow .tt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srow .sy{color:var(--sun);font-family:Bungee,sans-serif;text-align:center}
+.row2{display:flex;gap:8px}
+.row2 input{flex:1}
+.room{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;background:var(--deep);border-radius:16px;padding:14px;margin-top:12px}
+.room .qr{width:132px;height:132px;background:#fff;border-radius:10px;padding:6px}
+.room .qr svg{width:100%;height:100%;display:block}
+.code{font-family:Bungee,sans-serif;font-size:44px;letter-spacing:.08em;color:var(--sun);line-height:1}
+.link{font-size:14px;color:var(--mute);overflow-wrap:anywhere}
+@media(max-width:420px){.room{grid-template-columns:1fr}.room .qr{margin:0 auto}}
+.on-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--ok);margin-right:6px}
+.on-dot.off{background:var(--bad)}
+/* game */
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:center}
+@media(max-width:760px){.stage{grid-template-columns:1fr}}
+.vinyl{width:100%;max-width:340px;margin:0 auto;display:block}
+.spin{animation:spin 1.8s linear infinite;transform-origin:50% 50%}
+@keyframes spin{to{transform:rotate(360deg)}}
+.meter{display:flex;gap:6px;margin:14px 0}
+.meter div{flex:var(--w);height:14px;border-radius:7px;background:var(--deep);overflow:hidden;position:relative}
+.meter i{position:absolute;inset:0;width:0;background:var(--sun);border-radius:7px}
+.meter div.done i{width:100%}
+.meterlbl{display:flex;gap:6px;font-size:13px;color:var(--mute)}
+.meterlbl span{flex:var(--w)}
+.status{font-size:20px;font-weight:700;min-height:2.6em;margin:8px 0}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.pads{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));margin-top:22px}
+.pad{min-height:96px;border-radius:18px;color:#10201f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:18px;position:relative}
+.pad b{font-family:Bungee,sans-serif;font-weight:400;font-size:28px}
+.pad small{font-weight:500;opacity:.8}
+.pad:disabled,.opt:disabled{opacity:1}
+.pad.out{opacity:.25}
+.pad.hot{outline:5px solid #fff;transform:scale(1.04)}
+.opts{display:grid;gap:10px;margin-top:16px}
+.opt{text-align:left;background:var(--deep);color:var(--ink);box-shadow:inset 0 0 0 2px #ffffff25;font-weight:500;padding:14px 16px}
+.opt.right{background:var(--ok);color:var(--deep)}.opt.wrong{background:var(--bad);color:var(--deep)}
+.opt.pick{box-shadow:inset 0 0 0 3px var(--sun)}
+.reveal{display:flex;gap:16px;align-items:center;background:var(--deep);border-radius:16px;padding:14px;margin:12px 0}
+.reveal img{width:88px;height:88px;border-radius:10px;flex:none;background:#000}
+.reveal .ti{font-size:20px;font-weight:700}
+.res{display:grid;gap:4px;margin-top:6px;font-size:15px}
+.yr{font-family:Bungee,sans-serif;color:var(--sun);font-size:22px}
+.yearbox{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.yearbox input{width:120px;font-family:Bungee,sans-serif;font-size:24px;text-align:center}
+.yearbox button.step{width:52px;padding:0;font-size:22px}
+.score{display:flex;flex-wrap:wrap;gap:8px;margin:0}
+.score span{background:var(--deep);border-radius:999px;padding:6px 14px 6px 8px;display:flex;align-items:center;gap:8px;font-weight:700}
+.score span.turn{box-shadow:0 0 0 3px var(--sun)}
+.score .dot{width:14px;height:14px}
+.src{font-size:13px;color:var(--mute);margin-top:4px}
+.bar{height:10px;background:var(--deep);border-radius:5px;overflow:hidden;margin:16px 0 6px}
+.bar i{display:block;height:100%;width:0;background:var(--sun);transition:width .2s}
+.podium{display:grid;gap:10px;margin:18px 0}
+.prank{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--deep);border-radius:14px;padding:12px 16px}
+.prank .n{font-family:Bungee,sans-serif;font-size:28px;color:var(--sun)}
+.prank .pt{font-family:Bungee,sans-serif;font-size:24px}
+.hist{display:grid;gap:6px;margin-top:10px}
+.hist div{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:10px;padding:8px 12px;background:var(--deep);border-radius:10px;font-size:15px}
+.err{background:var(--bad);color:var(--deep);padding:12px 16px;border-radius:12px;font-weight:700;margin-top:12px}
+.hint{color:var(--mute);font-size:14px}
+.hide{display:none!important}
+/* telefoon */
+.phone{max-width:480px;margin:0 auto}
+.phead{display:flex;align-items:center;gap:10px;justify-content:space-between;background:var(--deep);border-radius:16px;padding:10px 14px;margin-bottom:14px}
+.phead b{font-size:18px}
+.phead .pts{font-family:Bungee,sans-serif;font-size:22px;color:var(--sun)}
+.pmsg{font-size:22px;font-weight:700;text-align:center;margin:18px 0;min-height:2.4em}
+.bigbuzz{display:block;width:min(78vw,320px);aspect-ratio:1;border-radius:50%;margin:10px auto;font-family:Bungee,sans-serif;font-size:42px;color:#10201f;box-shadow:0 10px 0 #0005}
+.bigbuzz:active{transform:translateY(6px);box-shadow:0 4px 0 #0005}
+.bigbuzz:disabled{opacity:.3}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}.pad.hot{transform:none}}
+</style>
+</head>
+<body>
+<main>
+
+<!-- SETUP (quizmaster / gastheer) -->
+<section id="setup" class="screen on">
+  <div class="hero">
+    <svg viewBox="0 0 300 300" role="img" aria-label="Platenspeler">
+      <rect x="10" y="30" width="280" height="240" rx="22" fill="#0a2a29"/>
+      <circle cx="140" cy="150" r="105" fill="#111"/>
+      <g fill="none" stroke="#2a2a2a" stroke-width="2"><circle cx="140" cy="150" r="92"/><circle cx="140" cy="150" r="78"/><circle cx="140" cy="150" r="64"/><circle cx="140" cy="150" r="52"/></g>
+      <circle cx="140" cy="150" r="36" fill="#ff5a8a"/><circle cx="140" cy="150" r="5" fill="#0a2a29"/>
+      <text x="140" y="140" text-anchor="middle" font-family="Bungee" font-size="11" fill="#fdf3e1">INTRO</text>
+      <text x="140" y="170" text-anchor="middle" font-family="Bungee" font-size="11" fill="#fdf3e1">60–10</text>
+      <circle cx="262" cy="64" r="12" fill="#ffcf3f"/>
+      <path d="M262 64 L250 196 L214 222" stroke="#fdf3e1" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <rect x="236" y="214" width="22" height="14" rx="3" fill="#ffcf3f" transform="rotate(-35 247 221)"/>
+    </svg>
+    <div>
+      <h1>Intro Geheugen</h1>
+      <p>Hoe goed ken jij de hits van 1960 tot en met 2010? Je hoort de eerste 3 seconden van een nummer. Herken je het niet, dan verleng je de intro twee keer met 5 seconden. Weet je de titel, dan kun je met het jaartal nog bonuspunten verdienen.</p>
+      <ul class="rules">
+        <li>Na 3 seconden raden levert 3 punten op, na 8 seconden 2 punten en na 13 seconden 1 punt.</li>
+        <li>Bonus voor het jaartal: precies goed is +1, en hooguit twee jaar ernaast is +½.</li>
+        <li>Speel op één scherm, of laat iedereen meedoen met een eigen telefoon.</li>
+      </ul>
+      <div class="ctl" style="margin-top:14px"><button class="ghost" id="goJoin">Meedoen met een code</button></div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <h2>Spelers</h2>
+      <div class="chips" id="whereC" style="margin-top:12px">
+        <button class="chip" data-v="local">Op dit apparaat</button>
+        <button class="chip" data-v="remote">Ieder op eigen telefoon</button>
+      </div>
+      <div id="localBox">
+        <div class="plist" id="plist"></div>
+        <div class="ctl" style="margin-top:12px"><button class="ghost" id="addP">+ Speler toevoegen</button></div>
+        <p class="hint">2 tot 8 spelers. In de buzzermodus heeft elke speler een eigen toets, maar je kunt ook op je eigen vak tikken.</p>
+      </div>
+      <div id="remoteBox" class="hide">
+        <div class="room">
+          <div class="qr" id="qr" aria-label="QR-code om mee te doen"></div>
+          <div>
+            <div class="hint">Code om mee te doen</div>
+            <div class="code" id="roomCode">····</div>
+            <div class="link" id="roomLink"></div>
+            <div class="hint" id="roomState" style="margin-top:6px">Kamer openen…</div>
+          </div>
+        </div>
+        <div class="plist" id="rlist"></div>
+        <p class="hint">Spelers scannen de QR-code of openen deze app op hun telefoon en tikken op "Meedoen met een code". De muziek speelt op dit apparaat, dus zet het geluid goed hard.</p>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Spel</h2>
+      <label class="t">Spelvorm</label>
+      <div class="chips" id="modeC">
+        <button class="chip" data-v="buzz">Buzzer</button>
+        <button class="chip" data-v="mc">Meerkeuze</button>
+      </div>
+      <p class="hint" id="modeHint"></p>
+      <label class="t">Jaartal raden</label>
+      <div class="chips" id="yearC">
+        <button class="chip" data-v="1">Aan: bonuspunten</button>
+        <button class="chip" data-v="0">Uit</button>
+      </div>
+      <label class="t">Nummers uit</label>
+      <div class="chips" id="srcC">
+        <button class="chip" data-v="builtin">Ingebouwde lijst</button>
+        <button class="chip" data-v="own">Eigen lijst</button>
+        <button class="chip" data-v="pl">Apple Music-playlist</button>
+      </div>
+
+      <div id="srcBuiltin">
+        <label class="t">Periodes</label>
+        <div class="chips" id="decC">
+          <button class="chip" data-v="60">Jaren 60</button>
+          <button class="chip" data-v="70">Jaren 70</button>
+          <button class="chip" data-v="80">Jaren 80</button>
+          <button class="chip" data-v="90">Jaren 90</button>
+          <button class="chip" data-v="00">2000–2010</button>
+        </div>
+        <label class="t">Herkomst</label>
+        <div class="chips" id="nlC">
+          <button class="chip" data-v="all">Alles</button>
+          <button class="chip" data-v="nl">Alleen Nederlandse artiesten</button>
+        </div>
+        <p class="hint" id="poolInfo"></p>
+      </div>
+      <div id="srcOwn" class="hide">
+        <p class="hint" id="ownInfo"></p>
+        <div class="ctl"><button class="ghost sm" id="editOwn">Eigen lijst bewerken ↓</button></div>
+      </div>
+      <div id="srcPl" class="hide">
+        <label class="t" for="plUrl">Link naar een Apple Music-playlist</label>
+        <div class="row2"><input id="plUrl" placeholder="https://music.apple.com/nl/playlist/…"><button class="sun" id="plLoad">Laden</button></div>
+        <p class="hint" id="plInfo">Dit werkt alleen als Apple Music gekoppeld is (zie hieronder). Je kunt een openbare playlist gebruiken of een playlist uit je eigen bibliotheek.</p>
+      </div>
+
+      <label class="t" for="nSongs">Aantal nummers</label>
+      <select id="nSongs"><option>10</option><option>15</option><option>20</option><option>30</option></select>
+      <div class="note warn" id="srcNote"></div>
+      <div class="ctl" style="margin-top:16px"><button class="acc big" id="start">Start het spel</button></div>
+      <div id="setupErr"></div>
+    </div>
+  </div>
+
+  <!-- Eigen lijst -->
+  <details class="panel" id="ownPanel">
+    <summary>Eigen lijst samenstellen</summary>
+    <p class="hint">Zoek in de hele Apple-catalogus naar nummers en voeg ze toe aan je eigen lijst. Het jaartal kun je aanpassen, want bij verzamelalbums staat soms een te laat jaar. Dat is belangrijk als je het jaartal laat raden.</p>
+    <div class="row2"><input id="q" placeholder="Artiest of titel, bijvoorbeeld ‘Doe Maar’" aria-label="Zoek een nummer"><button class="sun" id="qGo">Zoek</button></div>
+    <div class="songs" id="qRes"></div>
+    <h2 style="font-size:20px;margin-top:18px">Mijn lijst (<span id="ownN">0</span>)</h2>
+    <div class="songs" id="ownList"></div>
+    <div class="ctl" style="margin-top:10px">
+      <button class="ghost sm" id="addBuiltin">Ingebouwde lijst erbij zetten</button>
+      <button class="ghost sm" id="clearOwn">Lijst leegmaken</button>
+    </div>
+  </details>
+
+  <!-- Apple Music -->
+  <details class="panel" id="amPanel">
+    <summary>Apple Music koppelen</summary>
+    <div class="note" id="amStatus"></div>
+    <p>Met Apple Music speelt de app het <b>echte begin</b> van elk nummer af. Ook kun je dan een playlist kiezen en de hele catalogus doorzoeken. Daarvoor heb je twee dingen nodig:</p>
+    <ol>
+      <li>een <b>Apple Music-abonnement</b> op het apparaat waarop de muziek speelt.</li>
+      <li>een <b>MusicKit-ontwikkelaarstoken</b>. Dat maak je één keer aan met een Apple Developer-account. De stappen staan in de README die bij de app hoort.</li>
+    </ol>
+    <label class="t" for="amTok">MusicKit-ontwikkelaarstoken</label>
+    <textarea id="amTok" placeholder="eyJhbGciOiJFUzI1NiIs…" spellcheck="false" autocomplete="off"></textarea>
+    <div class="ctl" style="margin-top:10px">
+      <button class="acc" id="amGo">Verbind met Apple Music</button>
+      <button class="ghost" id="amOff">Ontkoppelen</button>
+    </div>
+    <p class="hint">Het token wordt alleen op dit apparaat bewaard. De koppeling werkt alleen als de app via een webadres draait (bijvoorbeeld Netlify of GitHub Pages), niet als los bestand.</p>
+  </details>
+</section>
+
+<!-- JOIN (telefoon) -->
+<section id="join" class="screen">
+  <div class="panel phone" style="margin-top:6vh">
+    <h1 style="font-size:34px">Meedoen</h1>
+    <p class="hint">Vraag de quizmaster om de code van vier letters.</p>
+    <label class="t" for="jCode">Code</label>
+    <input id="jCode" maxlength="4" autocapitalize="characters" autocomplete="off" style="font-family:Bungee,sans-serif;font-size:30px;letter-spacing:.1em;text-transform:uppercase;text-align:center">
+    <label class="t" for="jName">Jouw naam</label>
+    <input id="jName" maxlength="18" autocomplete="nickname">
+    <div class="ctl" style="margin-top:16px"><button class="acc big" id="jGo" style="flex:1">Doe mee</button></div>
+    <div id="jErr"></div>
+    <div class="ctl" style="margin-top:12px"><button class="ghost sm" id="jBack">Terug</button></div>
+  </div>
+</section>
+
+<!-- TELEFOON VAN EEN SPELER -->
+<section id="phone" class="screen">
+  <div class="phone">
+    <div class="phead"><span><i class="dot" id="phDot" style="display:inline-block;width:14px;height:14px;vertical-align:-1px;margin-right:8px"></i><b id="phName"></b></span><span class="pts" id="phPts">0</span></div>
+    <div class="pmsg" id="phMsg" aria-live="polite">Verbinden…</div>
+    <button class="bigbuzz hide" id="phBuzz">Buzz!</button>
+    <div class="opts hide" id="phOpts"></div>
+    <div class="hide" id="phYear" style="text-align:center">
+      <div class="yearbox" style="justify-content:center">
+        <button class="step" data-d="-1" aria-label="Jaar eerder">−</button>
+        <input id="phYearIn" type="number" inputmode="numeric" min="1950" max="2030" aria-label="Jaartal">
+        <button class="step" data-d="1" aria-label="Jaar later">+</button>
+      </div>
+      <div class="ctl" style="justify-content:center;margin-top:12px"><button class="acc big" id="phYearGo">Verstuur</button><button class="ghost" id="phYearSkip">Weet ik niet</button></div>
+    </div>
+    <div id="phReveal"></div>
+  </div>
+</section>
+
+<!-- LOADING -->
+<section id="loading" class="screen">
+  <div class="panel" style="max-width:560px;margin:10vh auto">
+    <h2>Platen zoeken…</h2>
+    <div class="bar"><i id="lbar"></i></div>
+    <p class="hint" id="ltxt">Nummers ophalen</p>
+    <div id="lerr"></div>
+    <div class="ctl" style="margin-top:12px"><button class="ghost" id="lback">Terug</button></div>
+  </div>
+</section>
+
+<!-- GAME -->
+<section id="game" class="screen">
+  <header>
+    <div><div class="disp" id="rnd" style="color:var(--sun);font-size:20px"></div><div class="src" id="srcTag"></div></div>
+    <div class="score" id="score"></div>
+  </header>
+  <div class="panel">
+    <div class="stage">
+      <svg class="vinyl" viewBox="0 0 200 200" aria-hidden="true">
+        <g id="rec">
+          <circle cx="100" cy="100" r="96" fill="#111"/>
+          <g fill="none" stroke="#2c2c2c" stroke-width="1.5"><circle cx="100" cy="100" r="84"/><circle cx="100" cy="100" r="72"/><circle cx="100" cy="100" r="60"/><circle cx="100" cy="100" r="48"/></g>
+          <path d="M40 60 A70 70 0 0 1 100 30" stroke="#ffffff22" stroke-width="5" fill="none"/>
+          <circle cx="100" cy="100" r="32" fill="#ff5a8a"/>
+          <text x="100" y="106" text-anchor="middle" font-family="Bungee" font-size="16" fill="#fdf3e1" id="lbltxt">?</text>
+          <circle cx="100" cy="100" r="3" fill="#0a2a29"/>
+        </g>
+      </svg>
+      <div>
+        <div class="meter" id="meter"></div>
+        <div class="meterlbl" id="meterlbl"></div>
+        <div class="status" id="status" aria-live="polite"></div>
+        <div class="ctl" id="ctl"></div>
+        <div id="revealBox"></div>
+        <div class="opts" id="opts"></div>
+      </div>
+    </div>
+  </div>
+  <div class="pads" id="pads"></div>
+  <p class="hint" id="keysHint" style="margin-top:14px">Sneltoetsen: <b>spatie</b> speelt de intro of verlengt hem, en met <b>Enter</b> ga je naar het volgende nummer.</p>
+</section>
+
+<!-- END -->
+<section id="end" class="screen">
+  <div class="panel" style="max-width:760px;margin:0 auto">
+    <h1 id="winner"></h1>
+    <div class="podium" id="podium"></div>
+    <div class="ctl"><button class="acc big" id="again">Nog een keer</button><button class="ghost" id="toSetup">Instellingen</button></div>
+    <h2 style="margin-top:26px;font-size:20px">Gespeelde nummers</h2>
+    <div class="hist" id="hist"></div>
+  </div>
+</section>
+</main>
+
+<script>
+{
+/* ---------- Ingebouwde lijst: [artiest, titel, jaar, "nl" = Nederlandse artiest] ---------- */
+const SONGS = [
+// jaren 60
+["The Beatles","She Loves You",1963],["The Beatles","Hey Jude",1968],["The Beatles","Twist and Shout",1963],
+["The Rolling Stones","(I Can't Get No) Satisfaction",1965],["The Rolling Stones","Paint It Black",1966],
+["The Beach Boys","Good Vibrations",1966],["Aretha Franklin","Respect",1967],["The Kinks","You Really Got Me",1964],
+["The Animals","The House of the Rising Sun",1964],["Otis Redding","(Sittin' On) The Dock of the Bay",1968],
+["Marvin Gaye","I Heard It Through the Grapevine",1968],["The Doors","Light My Fire",1967],
+["The Jimi Hendrix Experience","Purple Haze",1967],["The Supremes","You Can't Hurry Love",1966],["Ben E. King","Stand by Me",1961],
+["Chubby Checker","The Twist",1960],["Elvis Presley","Suspicious Minds",1969],["Nancy Sinatra","These Boots Are Made for Walkin'",1966],
+["Simon & Garfunkel","Mrs. Robinson",1968],["The Mamas & The Papas","California Dreamin'",1965],["The Monkees","I'm a Believer",1966],
+["Roy Orbison","Oh, Pretty Woman",1964],["The Righteous Brothers","You've Lost That Lovin' Feelin'",1964],
+["Procol Harum","A Whiter Shade of Pale",1967],["Shocking Blue","Venus",1969,"nl"],["Creedence Clearwater Revival","Proud Mary",1969],
+["Creedence Clearwater Revival","Bad Moon Rising",1969],["Martha and the Vandellas","Dancing in the Street",1964],
+["Louis Armstrong","What a Wonderful World",1967],["The Temptations","My Girl",1964],["Frank Sinatra","Strangers in the Night",1966],
+["Wilson Pickett","In the Midnight Hour",1965],["The Who","My Generation",1965],["Tom Jones","It's Not Unusual",1965],
+["Dusty Springfield","Son of a Preacher Man",1968],["Johnny Cash","Ring of Fire",1963],["Bob Dylan","Like a Rolling Stone",1965],
+["Scott McKenzie","San Francisco (Be Sure to Wear Flowers in Your Hair)",1967],["The Archies","Sugar, Sugar",1969],
+["George Baker Selection","Little Green Bag",1969,"nl"],["Tee Set","Ma Belle Amie",1969,"nl"],
+["Boudewijn de Groot","Welterusten meneer de president",1966,"nl"],
+// jaren 70
+["ABBA","Dancing Queen",1976],["ABBA","Waterloo",1974],["ABBA","SOS",1975],["Queen","Bohemian Rhapsody",1975],["Queen","We Will Rock You",1977],
+["Bee Gees","Stayin' Alive",1977],["Fleetwood Mac","Go Your Own Way",1977],["Eagles","Hotel California",1976],
+["Gloria Gaynor","I Will Survive",1978],["Village People","Y.M.C.A.",1978],["Boney M.","Rivers of Babylon",1978],
+["David Bowie","Heroes",1977],["Earth, Wind & Fire","September",1978],["Donna Summer","I Feel Love",1977],
+["Elton John","Crocodile Rock",1972],["Golden Earring","Radar Love",1973,"nl"],["Pink Floyd","Another Brick in the Wall",1979],
+["The Police","Roxanne",1978],["Blondie","Heart of Glass",1978],["Chic","Le Freak",1978],["Stevie Wonder","Superstition",1972],
+["Kate Bush","Wuthering Heights",1978],["Lynyrd Skynyrd","Sweet Home Alabama",1974],["The Jackson 5","ABC",1970],
+["Simon & Garfunkel","Bridge Over Troubled Water",1970],["Don McLean","American Pie",1971],["Rod Stewart","Da Ya Think I'm Sexy",1978],
+["The Knack","My Sharona",1979],["Supertramp","The Logical Song",1979],["Electric Light Orchestra","Mr. Blue Sky",1977],
+["Michael Jackson","Don't Stop 'Til You Get Enough",1979],["Toto","Hold the Line",1978],["Kiss","I Was Made for Lovin' You",1979],
+["Marvin Gaye","What's Going On",1971],["Bob Marley & The Wailers","Is This Love",1978],["Billy Joel","Piano Man",1973],
+["Carl Douglas","Kung Fu Fighting",1974],["Earth & Fire","Weekend",1979,"nl"],["Earth & Fire","Memories",1972,"nl"],
+["Mungo Jerry","In the Summertime",1970],["T. Rex","Get It On",1971],["Middle of the Road","Chirpy Chirpy Cheep Cheep",1971],
+["Suzi Quatro","Can the Can",1973],["The Sweet","Ballroom Blitz",1973],["Hot Chocolate","You Sexy Thing",1975],
+["Smokie","Living Next Door to Alice",1976],["Baccara","Yes Sir, I Can Boogie",1977],
+["George Baker Selection","Una paloma blanca",1975,"nl"],["Mouth & MacNeal","How Do You Do",1971,"nl"],
+["Teach-In","Ding-a-dong",1975,"nl"],["Luv'","You're the Greatest Lover",1978,"nl"],["Normaal","Oerend hard",1977,"nl"],
+["Herman Brood & His Wild Romance","Saturday Night",1978,"nl"],["Focus","Hocus Pocus",1971,"nl"],["Kayak","Ruthless Queen",1979,"nl"],
+["The Cats","One Way Wind",1971,"nl"],["Wim Sonneveld","Het dorp",1974,"nl"],
+// jaren 80
+["Michael Jackson","Billie Jean",1982],["Michael Jackson","Beat It",1982],["Madonna","Like a Prayer",1989],["a-ha","Take On Me",1985],
+["Toto","Africa",1982],["Queen","Another One Bites the Dust",1980],["Survivor","Eye of the Tiger",1982],["Bon Jovi","Livin' on a Prayer",1986],
+["Europe","The Final Countdown",1986],["Whitney Houston","I Wanna Dance with Somebody",1987],["Cyndi Lauper","Girls Just Want to Have Fun",1983],
+["Prince","Purple Rain",1984],["Dire Straits","Money for Nothing",1985],["U2","With or Without You",1987],
+["Guns N' Roses","Sweet Child o' Mine",1987],["Eurythmics","Sweet Dreams (Are Made of This)",1983],
+["Tears for Fears","Everybody Wants to Rule the World",1985],["Rick Astley","Never Gonna Give You Up",1987],
+["Wham!","Wake Me Up Before You Go-Go",1984],["Kenny Loggins","Footloose",1984],["Bruce Springsteen","Born in the U.S.A.",1984],
+["Duran Duran","Hungry Like the Wolf",1982],["The Police","Every Breath You Take",1983],["Simple Minds","Don't You (Forget About Me)",1985],
+["Phil Collins","In the Air Tonight",1981],["AC/DC","Back in Black",1980],["Journey","Don't Stop Believin'",1981],
+["Lionel Richie","All Night Long",1983],["Blondie","Call Me",1980],["Pet Shop Boys","West End Girls",1985],
+["Kim Wilde","Kids in America",1981],["Van Halen","Jump",1984],["Depeche Mode","Just Can't Get Enough",1981],
+["Dexys Midnight Runners","Come On Eileen",1982],["Culture Club","Karma Chameleon",1983],["Frankie Goes to Hollywood","Relax",1983],
+["Spandau Ballet","True",1983],["George Michael","Careless Whisper",1984],["Opus","Live Is Life",1985],["Falco","Rock Me Amadeus",1985],
+["Modern Talking","You're My Heart, You're My Soul",1984],["Bananarama","Venus",1986],["Bobby McFerrin","Don't Worry, Be Happy",1988],
+["Kaoma","Lambada",1989],["Technotronic","Pump Up the Jam",1989],["Black Box","Ride on Time",1989],
+["The Weather Girls","It's Raining Men",1982],["Kool & The Gang","Celebration",1980],
+["Golden Earring","Twilight Zone",1982,"nl"],["Golden Earring","When the Lady Smiles",1984,"nl"],["Doe Maar","Smoorverliefd",1982,"nl"],
+["André Hazes","Zij gelooft in mij",1981,"nl"],["Vandenberg","Burning Heart",1982,"nl"],["Mai Tai","History",1985,"nl"],
+["Het Goede Doel","België",1982,"nl"],["Frank Boeijen Groep","Zwart wit",1985,"nl"],
+// jaren 90
+["Nirvana","Smells Like Teen Spirit",1991],["Spice Girls","Wannabe",1996],["Backstreet Boys","I Want It That Way",1999],
+["Britney Spears","...Baby One More Time",1998],["Oasis","Wonderwall",1995],["Whitney Houston","I Will Always Love You",1992],
+["Celine Dion","My Heart Will Go On",1997],["Haddaway","What Is Love",1993],["2 Unlimited","No Limit",1993,"nl"],
+["Vengaboys","Boom, Boom, Boom, Boom!!",1998,"nl"],["Coolio","Gangsta's Paradise",1995],["Alanis Morissette","Ironic",1995],
+["R.E.M.","Losing My Religion",1991],["TLC","No Scrubs",1999],["Aqua","Barbie Girl",1997],["Ricky Martin","Livin' la Vida Loca",1999],
+["Red Hot Chili Peppers","Under the Bridge",1991],["Eagle-Eye Cherry","Save Tonight",1997],["Fugees","Killing Me Softly",1996],
+["Radiohead","Creep",1992],["The Cranberries","Zombie",1994],["Blur","Song 2",1997],["Snap!","Rhythm Is a Dancer",1992],
+["Dr. Alban","It's My Life",1992],["Lou Bega","Mambo No. 5",1999],["Eiffel 65","Blue (Da Ba Dee)",1998],
+["Mariah Carey","All I Want for Christmas Is You",1994],["No Doubt","Don't Speak",1995],["Shania Twain","Man! I Feel Like a Woman!",1997],
+["Ace of Base","All That She Wants",1992],["Robbie Williams","Angels",1997],["Bryan Adams","(Everything I Do) I Do It for You",1991],
+["MC Hammer","U Can't Touch This",1990],["Vanilla Ice","Ice Ice Baby",1990],["Sinéad O'Connor","Nothing Compares 2 U",1990],
+["Roxette","It Must Have Been Love",1990],["Culture Beat","Mr. Vain",1993],["4 Non Blondes","What's Up?",1993],
+["Wet Wet Wet","Love Is All Around",1994],["Ini Kamoze","Here Comes the Hotstepper",1994],["Scatman John","Scatman (Ski-Ba-Bop-Ba-Dop-Bop)",1995],
+["The Rembrandts","I'll Be There for You",1995],["Hanson","MMMBop",1997],["Chumbawamba","Tubthumping",1997],["Cher","Believe",1998],
+["Shaggy","Boombastic",1995],
+["Marco Borsato","Dromen zijn bedrog",1994,"nl"],["Guus Meeuwis & Vagant","Het is een nacht... (Levensecht)",1995,"nl"],
+["Fluitsma & Van Tijn","15 miljoen mensen",1996,"nl"],["Van Dik Hout","Stil in mij",1994,"nl"],["Anouk","Nobody's Wife",1997,"nl"],
+["Ilse DeLange","World of Hurt",1998,"nl"],["Alice Deejay","Better Off Alone",1999,"nl"],
+// 2000–2010
+["Outkast","Hey Ya!",2003],["Beyoncé","Crazy in Love",2003],["The Killers","Mr. Brightside",2003],["Eminem","Lose Yourself",2002],
+["Britney Spears","Toxic",2003],["Coldplay","Viva la Vida",2008],["Amy Winehouse","Rehab",2006],
+["Kylie Minogue","Can't Get You Out of My Head",2001],["Shakira","Hips Don't Lie",2006],["Gnarls Barkley","Crazy",2006],
+["Rihanna","Umbrella",2007],["Lady Gaga","Poker Face",2008],["The White Stripes","Seven Nation Army",2003],
+["The Black Eyed Peas","I Gotta Feeling",2009],["Gorillaz","Feel Good Inc.",2005],["Nelly Furtado","Maneater",2006],
+["Justin Timberlake","SexyBack",2006],["Linkin Park","In the End",2000],["Kings of Leon","Sex on Fire",2008],
+["Katy Perry","I Kissed a Girl",2008],["Daft Punk","One More Time",2000],["Kelly Clarkson","Since U Been Gone",2004],
+["Avril Lavigne","Complicated",2002],["Shakira","Whenever, Wherever",2001],["Usher","Yeah!",2004],
+["Anouk","Girl",2004,"nl"],["Alicia Keys","Fallin'",2001],["Eminem","Without Me",2002],["Duffy","Mercy",2008],["MGMT","Kids",2007],
+["Leona Lewis","Bleeding Love",2007],["Lady Gaga","Bad Romance",2009],["Modjo","Lady (Hear Me Tonight)",2000],
+["James Blunt","You're Beautiful",2005],["Mika","Grace Kelly",2007],["Sean Paul","Get Busy",2003],["Las Ketchup","The Ketchup Song (Aserejé)",2002],
+["Racoon","Love You More",2008,"nl"],["Krezip","I Would Stay",2000,"nl"],["Within Temptation","Ice Queen",2001,"nl"],
+["Nick & Simon","Pak maar m'n hand",2009,"nl"],
+["Bruno Mars","Just the Way You Are",2010],["Katy Perry","Firework",2010],["Rihanna","Only Girl (In the World)",2010],
+["Shakira","Waka Waka (This Time for Africa)",2010],["Eminem","Love the Way You Lie",2010],["Taio Cruz","Dynamite",2010],
+["Train","Hey, Soul Sister",2009]
+];
+const decOf = y => y<1970?"60":y<1980?"70":y<1990?"80":y<2000?"90":"00";
+
+const COLORS = ["#ffcf3f","#ff5a8a","#7be0a6","#6ec6ff","#ff9a4d","#c9a2ff","#f4f1e6","#9be15d"];
+const KEYS = ["A","L","Q","P","Z","M","V","N"];
+/* Intro: 3 seconden, daarna twee keer 5 seconden verlengen (tot 8 en 13 sec vanaf het begin) */
+const STAGES = [{s:3,p:3},{s:8,p:2},{s:13,p:1}];
+const PEER_PREFIX = "introgeheugen-v2-";
+const LIBS = {
+  peer: "https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js",
+  qr: "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js",
+  mk: "https://js-cdn.music.apple.com/musickit/v3/musickit.js"
+};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const shuffle = a => {a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const store = {get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const norm = s => String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/\(.*?\)|\[.*?\]/g,"").replace(/&/g,"and").replace(/[^a-z0-9]+/g," ").trim();
+const BAD = /karaoke|live|remix|instrumental|cover|tribute|made famous|re-?recorded|acoustic|in the style/i;
+const fmt = n => String(Math.round(n*2)/2).replace(".",",");
+const yearPts = (g,y) => { const d=Math.abs(g-y); return d===0?1:d<=2?0.5:0 };
+const scripts = {};
+function loadScript(src){
+  return scripts[src] ||= new Promise((res,rej)=>{
+    const s=document.createElement("script"); s.src=src; s.async=true;
+    s.onload=()=>res(); s.onerror=()=>{delete scripts[src];rej(new Error("Kon "+src.split("/")[2]+" niet laden"))};
+    document.head.appendChild(s);
+  });
+}
+function show(id){for(const s of document.querySelectorAll(".screen"))s.classList.toggle("on",s.id===id);window.scrollTo(0,0)}
+const PEER_OPTS = Object.assign({debug:0}, store.get("ig-peer",{}));
+
+/* ---------- Instellingen ---------- */
+let localPlayers = store.get("ig-players",["Speler 1","Speler 2"]);
+let cfg = Object.assign({mode:"buzz",src:"builtin",decs:["60","70","80","90","00"],nl:"all",n:15,where:"local",year:true}, store.get("ig-cfg",{}));
+let own = store.get("ig-own",[]);
+let plSongs = [];
+const saveCfg = ()=>store.set("ig-cfg",cfg);
+const remote = () => cfg.where==="remote";
+/* spelers in het huidige spel: namen */
+let players = [];
+
+function drawPlayers(){
+  $("plist").innerHTML = localPlayers.map((n,i)=>`<div class="prow">
+    <span class="dot" style="background:${COLORS[i]}"></span>
+    <input id="pn${i}" value="${esc(n)}" maxlength="18" aria-label="Naam speler ${i+1}">
+    <span class="key" title="Buzzertoets">${KEYS[i]}</span>
+    <button class="x" data-del="${i}" aria-label="Verwijder speler" ${localPlayers.length<=1?"disabled":""}>✕</button></div>`).join("");
+  $("addP").disabled = localPlayers.length>=8;
+}
+const builtinPool = () => SONGS.filter(s=>cfg.decs.includes(decOf(s[2])) && (cfg.nl!=="nl" || s[3]==="nl"));
+function syncSetup(){
+  const press=(id,f)=>{for(const b of $(id).children) b.setAttribute("aria-pressed", f(b.dataset.v))};
+  press("whereC",v=>v===cfg.where); press("modeC",v=>v===cfg.mode); press("srcC",v=>v===cfg.src);
+  press("decC",v=>cfg.decs.includes(v)); press("nlC",v=>v===cfg.nl); press("yearC",v=>(v==="1")===cfg.year);
+  $("nSongs").value = cfg.n;
+  $("localBox").classList.toggle("hide",remote()); $("remoteBox").classList.toggle("hide",!remote());
+  $("srcBuiltin").classList.toggle("hide",cfg.src!=="builtin");
+  $("srcOwn").classList.toggle("hide",cfg.src!=="own");
+  $("srcPl").classList.toggle("hide",cfg.src!=="pl");
+  $("modeHint").textContent = cfg.mode==="buzz"
+    ? "Wie het eerst buzzt, mag antwoorden. De quizmaster keurt het antwoord goed of fout."
+    : remote() ? "Iedereen kiest tegelijk op de eigen telefoon uit vier nummers. Wie eerder antwoordt, krijgt meer punten." : "Om de beurt kiezen uit vier nummers.";
+  $("poolInfo").textContent = `${builtinPool().length} nummers in deze selectie.`;
+  $("ownInfo").textContent = own.length ? `Je eigen lijst bevat ${own.length} nummers.` : "Je eigen lijst is nog leeg. Voeg hieronder nummers toe.";
+  $("srcNote").className = "note " + (mkReady?"good":"warn");
+  $("srcNote").innerHTML = mkReady
+    ? "Apple Music is gekoppeld. Elk nummer start vanaf het allereerste begin."
+    : "Je speelt zonder Apple Music. Je hoort dan een fragment van 30 seconden dat Apple zelf kiest, en dat is meestal <b>niet</b> het begin van het nummer. Koppel Apple Music hieronder voor de echte intro's.";
+}
+$("plist").addEventListener("input",e=>{const i=+e.target.id.slice(2);localPlayers[i]=e.target.value;store.set("ig-players",localPlayers)});
+$("plist").addEventListener("click",e=>{const d=e.target.dataset.del;if(d!==undefined){localPlayers.splice(+d,1);store.set("ig-players",localPlayers);drawPlayers()}});
+$("addP").onclick=()=>{localPlayers.push("Speler "+(localPlayers.length+1));store.set("ig-players",localPlayers);drawPlayers();$("pn"+(localPlayers.length-1)).focus()};
+const chipSet=(id,f)=>{$(id).onclick=e=>{const v=e.target.dataset.v;if(v===undefined)return;f(v);saveCfg();syncSetup()}};
+chipSet("whereC",v=>{cfg.where=v; if(v==="remote") openRoom()});
+chipSet("modeC",v=>cfg.mode=v);
+chipSet("srcC",v=>cfg.src=v);
+chipSet("nlC",v=>cfg.nl=v);
+chipSet("yearC",v=>cfg.year=v==="1");
+chipSet("decC",v=>{cfg.decs = cfg.decs.includes(v)?cfg.decs.filter(d=>d!==v):[...cfg.decs,v]; if(!cfg.decs.length) cfg.decs=[v]});
+$("nSongs").onchange=e=>{cfg.n=+e.target.value;saveCfg()};
+$("editOwn").onclick=()=>{$("ownPanel").open=true;$("ownPanel").scrollIntoView({behavior:"smooth"});$("q").focus()};
+
+/* ---------- Apple Music (MusicKit JS) ---------- */
+let mk = null, mkReady = false, sf = "nl";
+function loadMK(){
+  return new Promise((res,rej)=>{
+    if(window.MusicKit && MusicKit.configure) return res();
+    document.addEventListener("musickitloaded",()=>res(),{once:true});
+    loadScript(LIBS.mk).then(()=>setTimeout(()=>window.MusicKit&&MusicKit.configure?res():0,300)).catch(rej);
+  });
+}
+async function mkConfigure(tok){
+  await loadMK();
+  await MusicKit.configure({developerToken:tok, app:{name:"Intro Geheugen",build:"3.0"}});
+  mk = MusicKit.getInstance();
+  sf = mk.storefrontId || "nl";
+}
+function amStatus(msg,cls){ $("amStatus").className="note "+(cls||""); $("amStatus").innerHTML=msg }
+function amRefresh(){
+  mkReady = !!(mk && mk.isAuthorized);
+  if(mk) sf = mk.storefrontId || sf;
+  amStatus(mkReady ? `Verbonden met Apple Music (winkel: ${esc(sf)}). De nummers starten vanaf het begin.` : "Niet verbonden. Je speelt nu met fragmenten van 30 seconden.", mkReady?"good":"warn");
+  syncSetup();
+}
+$("amTok").value = store.get("ig-mktok","");
+$("amGo").onclick = async()=>{
+  const tok = $("amTok").value.trim();
+  if(!tok){ amStatus("Plak eerst je ontwikkelaarstoken.","warn"); return }
+  store.set("ig-mktok",tok);
+  amStatus("Bezig met verbinden…");
+  try{ if(!mk) await mkConfigure(tok); await mk.authorize(); amRefresh() }
+  catch(e){ mk=null; amStatus("Verbinden is niet gelukt: "+esc(e.message||e)+". Controleer of het token klopt en nog geldig is, en of de app via een webadres draait.","warn") }
+};
+$("amOff").onclick = async()=>{ try{ if(mk) await mk.unauthorize() }catch{} amRefresh() };
+async function mkApi(path,params){ const r = await mk.api.music(path,params); return r.data }
+function fromMK(it){
+  const at = it.attributes||{}, y = parseInt((at.releaseDate||"").slice(0,4))||0;
+  return {a:at.artistName, t:at.name, y, mk:(at.playParams&&at.playParams.catalogId)||it.id,
+    url:at.previews&&at.previews[0]&&at.previews[0].url, art:at.artwork?at.artwork.url.replace("{w}","300").replace("{h}","300"):""};
+}
+
+/* ---------- Zoeken: Apple Music of de gratis iTunes-zoekdienst ---------- */
+function jsonp(url){
+  return new Promise((res,rej)=>{
+    const cb="ig"+Math.random().toString(36).slice(2), s=document.createElement("script");
+    const done=()=>{clearTimeout(t);delete window[cb];s.remove()};
+    const t=setTimeout(()=>{done();rej(new Error("timeout"))},9000);
+    window[cb]=d=>{done();res(d)};
+    s.onerror=()=>{done();rej(new Error("net"))};
+    s.src=url+"&callback="+cb;
+    document.head.appendChild(s);
+  });
+}
+function fromIT(r){
+  return {a:r.artistName, t:r.trackName, y:parseInt((r.releaseDate||"").slice(0,4))||0, url:r.previewUrl, art:(r.artworkUrl100||"").replace("100x100","300x300")};
+}
+async function search(term,limit=15){
+  if(mkReady){
+    const d = await mkApi(`/v1/catalog/${sf}/search`,{term,types:"songs",limit:Math.min(limit,25)});
+    return ((d.results&&d.results.songs&&d.results.songs.data)||[]).map(fromMK);
+  }
+  const d = await jsonp(`https://itunes.apple.com/search?term=${encodeURIComponent(term)}&media=music&entity=song&limit=${limit}&country=NL`);
+  return (d.results||[]).filter(r=>r.previewUrl).map(fromIT);
+}
+const cache = store.get("ig-cache2",{});
+async function resolve(song){
+  const key = (mkReady?"m|":"p|")+song.a+"|"+song.t;
+  if(cache[key]) return cache[key];
+  const res = await search(song.a+" "+song.t, 15);
+  const a = norm(song.a).split(" ")[0], t = norm(song.t);
+  const c = res.filter(r=>norm(r.a).includes(a) && (r.mk||r.url));
+  const hit = c.find(r=>norm(r.t).startsWith(t) && !BAD.test(r.t)) || c.find(r=>norm(r.t).includes(t) && !BAD.test(r.t)) || c.find(r=>norm(r.t).includes(t));
+  if(!hit) return null;
+  const r = {mk:hit.mk, url:hit.url, art:hit.art};
+  cache[key]=r; store.set("ig-cache2",cache);
+  return r;
+}
+
+/* ---------- Eigen lijst ---------- */
+let qResults = [];
+const saveOwn = ()=>{ store.set("ig-own",own); drawOwn(); syncSetup() };
+const songRow = (s,btn) => `<div class="srow">${s.art?`<img src="${esc(s.art)}" alt="" loading="lazy">`:"<span></span>"}
+  <div class="tt"><b>${esc(s.t)}</b><br><span class="hint">${esc(s.a)}</span></div>${btn}</div>`;
+function drawQ(){
+  $("qRes").innerHTML = qResults.map((s,i)=>{
+    const has = own.some(o=>o.a===s.a&&o.t===s.t);
+    return songRow(s,`<span class="sy">${s.y||""}</span><button class="sm ${has?"ghost":"sun"}" data-add="${i}" ${has?"disabled":""}>${has?"✓":"+ Voeg toe"}</button>`);
+  }).join("");
+}
+function drawOwn(){
+  $("ownN").textContent = own.length;
+  $("ownList").innerHTML = own.length ? own.map((s,i)=>songRow(s,`<input type="number" min="1900" max="2100" value="${s.y||""}" data-yr="${i}" aria-label="Jaartal"><button class="sm x" data-rm="${i}" aria-label="Verwijder">✕</button>`)).join("")
+    : `<p class="hint">Nog geen nummers. Zoek hierboven.</p>`;
+}
+async function doSearch(){
+  const q=$("q").value.trim(); if(!q) return;
+  $("qRes").innerHTML=`<p class="hint">Zoeken…</p>`;
+  try{ qResults = await search(q,20); drawQ(); if(!qResults.length) $("qRes").innerHTML=`<p class="hint">Niets gevonden.</p>` }
+  catch{ $("qRes").innerHTML=`<p class="err">Zoeken lukt niet. Controleer je internetverbinding.</p>` }
+}
+$("qGo").onclick=doSearch;
+$("q").addEventListener("keydown",e=>{if(e.key==="Enter")doSearch()});
+$("qRes").onclick=e=>{const i=e.target.dataset.add; if(i===undefined)return; own.push({...qResults[+i]}); saveOwn(); drawQ()};
+$("ownList").onclick=e=>{const i=e.target.dataset.rm; if(i===undefined)return; own.splice(+i,1); saveOwn(); drawQ()};
+$("ownList").onchange=e=>{const i=e.target.dataset.yr; if(i===undefined)return; own[+i].y=parseInt(e.target.value)||0; store.set("ig-own",own)};
+$("addBuiltin").onclick=()=>{ for(const [a,t,y] of SONGS) if(!own.some(o=>o.a===a&&o.t===t)) own.push({a,t,y}); saveOwn() };
+$("clearOwn").onclick=()=>{ if($("clearOwn").dataset.sure){ own=[]; saveOwn(); $("clearOwn").textContent="Lijst leegmaken"; delete $("clearOwn").dataset.sure }
+  else { $("clearOwn").dataset.sure=1; $("clearOwn").textContent="Zeker weten? Klik nog een keer" } };
+
+/* ---------- Apple Music-playlist ---------- */
+$("plUrl").value = store.get("ig-pl","");
+async function loadPlaylist(){
+  const url=$("plUrl").value.trim(); store.set("ig-pl",url);
+  if(!mkReady){ $("plInfo").innerHTML=`<span style="color:var(--bad)">Koppel eerst Apple Music (onderaan de pagina).</span>`; return false }
+  const m = url.match(/(pl\.[\w-]+|p\.[\w-]+)/);
+  if(!m){ $("plInfo").textContent="Dit lijkt geen link naar een playlist. Kopieer de link via Delen → Kopieer link in Apple Music."; return false }
+  const id=m[1], lib=id.startsWith("p.");
+  const path = lib ? `/v1/me/library/playlists/${id}/tracks` : `/v1/catalog/${sf}/playlists/${id}/tracks`;
+  $("plInfo").textContent="Playlist laden…";
+  try{
+    const out=[]; let off=0;
+    while(out.length<500){
+      const d = await mkApi(path,{limit:100,offset:off});
+      out.push(...(d.data||[]).filter(x=>x.type!=="music-videos").map(fromMK));
+      if(!d.next) break; off+=100;
+    }
+    plSongs = out.filter(s=>s.mk);
+    $("plInfo").textContent = `${plSongs.length} nummers geladen.`;
+    return plSongs.length>0;
+  }catch(e){ $("plInfo").textContent="De playlist kon niet geladen worden. Is de link juist en de playlist openbaar (of staat hij in je bibliotheek)?"; return false }
+}
+$("plLoad").onclick=loadPlaylist;
+
+/* =====================================================================
+   SPELEN OP AFSTAND: dit apparaat is de kamer, telefoons verbinden via
+   een peer-to-peer-verbinding (PeerJS). Er is geen eigen server nodig.
+   ===================================================================== */
+let hostPeer = null, roomCode = "", remotes = [];   // remotes: {pid,name,conn}
+const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+const newCode = () => Array.from({length:4},()=>CODE_CHARS[Math.random()*CODE_CHARS.length|0]).join("");
+const joinUrl = c => location.origin+location.pathname+"?code="+c;
+
+async function openRoom(){
+  if(hostPeer && !hostPeer.destroyed) return;
+  $("roomState").textContent="Kamer openen…";
+  try{ await loadScript(LIBS.peer) }catch(e){ $("roomState").textContent="Spelen op afstand kan niet worden geladen. Controleer je internetverbinding."; return }
+  let code = sessionStorage.getItem("ig-room") || newCode();
+  const tryOpen = (attempt)=>{
+    const p = new Peer(PEER_PREFIX+code, PEER_OPTS);
+    p.on("open",()=>{
+      hostPeer=p; roomCode=code; sessionStorage.setItem("ig-room",code);
+      $("roomCode").textContent=code;
+      $("roomLink").textContent=joinUrl(code);
+      $("roomState").innerHTML = location.protocol.startsWith("http") ? "Kamer is open. Wacht tot iedereen erin zit." : "Let op: de app draait als los bestand. Zet de app online, anders kunnen telefoons de link niet openen. De code werkt wel.";
+      drawQR(joinUrl(code)); drawRemotes();
+    });
+    p.on("connection",onPlayerConn);
+    p.on("disconnected",()=>{ try{p.reconnect()}catch{} });
+    p.on("error",e=>{
+      if(e.type==="unavailable-id" && attempt<5){ p.destroy(); code=newCode(); sessionStorage.removeItem("ig-room"); tryOpen(attempt+1) }
+      else if(!hostPeer || hostPeer===p) $("roomState").textContent="Probleem met de verbinding ("+(e.type||"onbekend")+"). Probeer de pagina opnieuw te laden.";
+    });
+  };
+  tryOpen(0);
+}
+async function drawQR(url){
+  try{ await loadScript(LIBS.qr); const q=qrcode(0,"M"); q.addData(url); q.make(); $("qr").innerHTML=q.createSvgTag({cellSize:4,margin:2,scalable:true}) }
+  catch{ $("qr").classList.add("hide") }
+}
+function drawRemotes(){
+  $("rlist").innerHTML = remotes.length ? remotes.map((r,i)=>`<div class="prow rem">
+    <span class="dot" style="background:${COLORS[i]}"></span><b>${esc(r.name)}</b>
+    <span class="hint"><i class="on-dot ${r.conn&&r.conn.open?"":"off"}"></i>${r.conn&&r.conn.open?"verbonden":"weg"}</span>
+    <button class="x" data-kick="${i}" aria-label="Verwijder ${esc(r.name)}">✕</button></div>`).join("")
+    : `<p class="hint">Nog niemand. Spelers verschijnen hier zodra ze meedoen.</p>`;
+}
+$("rlist").onclick=e=>{const i=e.target.dataset.kick; if(i===undefined)return; const r=remotes[+i];
+  try{ r.conn&&r.conn.send({type:"kicked"}); r.conn&&setTimeout(()=>r.conn.close(),300) }catch{} remotes.splice(+i,1); drawRemotes()};
+function onPlayerConn(conn){
+  conn.on("data",d=>{
+    if(!d || typeof d!=="object") return;
+    let i = remotes.findIndex(r=>r.conn===conn);
+    if(d.type==="hello"){
+      const name = String(d.name||"").trim().slice(0,18) || "Speler";
+      i = remotes.findIndex(r=>r.pid===d.pid);
+      if(i<0){
+        if(G && G.remote) return conn.send({type:"refuse",msg:"Het spel is al begonnen. Wacht tot het volgende spel."});
+        if(remotes.length>=8) return conn.send({type:"refuse",msg:"De kamer is vol (8 spelers)."});
+        remotes.push({pid:String(d.pid), name, conn}); i=remotes.length-1;
+      } else { remotes[i].conn=conn; if(!G) remotes[i].name=name }
+      drawRemotes(); sendView(i); return;
+    }
+    if(i<0 || !G || !G.remote) return;
+    if(d.type==="buzz") buzz(i);
+    else if(d.type==="answer") remoteAnswer(i, +d.k);
+    else if(d.type==="year") yearGuess(i, d.y==null?null:parseInt(d.y));
+  });
+  conn.on("close",()=>{ drawRemotes(); if(G) render() });
+}
+const online = i => !!(remotes[i] && remotes[i].conn && remotes[i].conn.open);
+function sendTo(i,msg){ if(online(i)) try{ remotes[i].conn.send(msg) }catch{} }
+
+/* wat de telefoon van speler i moet laten zien */
+function phoneView(i){
+  const base = {name:remotes[i]?remotes[i].name:"", color:COLORS[i], score:G&&G.remote?fmt(G.score[i]):"0"};
+  if(!G || !G.remote) return {...base, msg:"Je doet mee! Wacht tot de quizmaster het spel start."};
+  if(G.over){
+    const rank = [...G.score].sort((a,b)=>b-a).indexOf(G.score[i])+1, ties = G.score.filter(x=>x===G.score[i]).length;
+    return {...base, msg: rank===1 ? (ties>1 ? "Gelijkspel! Je deelt de eerste plaats." : "🏆 Jij hebt gewonnen!") : `Afgelopen! Je bent ${rank}e geworden.`};
+  }
+  const s=G.songs[G.i], ph=G.phase;
+  if(ph==="loading"||ph==="ready") return {...base, msg:`Nummer ${G.i+1} van ${G.songs.length} komt eraan… Luister goed!`};
+  if(ph==="playing"||ph==="paused"){
+    if(G.mode==="buzz"){
+      if(G.out.has(i)) return {...base, msg:"Je ligt eruit voor dit nummer.", buzz:"off"};
+      return {...base, msg:ph==="playing"?"Buzz zodra je het weet!":"De muziek is gestopt. Buzz als je het weet!", buzz:"on"};
+    }
+    const a=G.ans[i];
+    return {...base, msg:a?"Antwoord gegeven. Even wachten…":"Welk nummer is dit?", opts:G.opts.map(o=>o.t+" · "+o.a), pick:a?a.k:-1};
+  }
+  if(ph==="judge") return {...base, msg: G.buzzed===i ? "Jij buzzte! Zeg het antwoord hardop." : `${players[G.buzzed]} buzzt…`, buzz:"off"};
+  if(ph==="year"){
+    if(G.yearWait.has(i)) return {...base, msg:"Goed! In welk jaar kwam dit nummer uit?", year:true, ykey:G.i};
+    return {...base, msg: G.right.has(i) ? "Jaartal verstuurd. Even wachten…" : "De anderen raden het jaartal…"};
+  }
+  if(ph==="reveal"){
+    const g=G.gain[i];
+    return {...base, msg: g ? `+${fmt(g.pts+(g.yp||0))} punten!` : (G.mode==="mc"&&G.ans[i]?"Helaas, fout.":"Geen punten dit keer."),
+      reveal:{t:s.t,a:s.a,y:s.y||"",line:g&&g.yg!=null?`Jij zei ${g.yg}: +${fmt(g.yp)}`:""}};
+  }
+  return {...base, msg:""};
+}
+function sendView(i){ sendTo(i,{type:"view",v:phoneView(i)}) }
+function syncPhones(){ remotes.forEach((r,i)=>sendView(i)) }
+
+/* ---------- Telefoonkant (speler) ---------- */
+let myPeer=null, myConn=null, myCode="", retryT=0, lastView=null;
+const myPid = store.get("ig-pid","") || (()=>{const p=Math.random().toString(36).slice(2,12); store.set("ig-pid",p); return p})();
+$("goJoin").onclick=()=>{ $("jName").value=store.get("ig-myname",""); show("join"); $("jCode").focus() };
+$("jBack").onclick=()=>{ leaveRoom(); show("setup") };
+$("jCode").addEventListener("input",e=>e.target.value=e.target.value.toUpperCase().replace(/[^A-Z]/g,""));
+$("jGo").onclick=async()=>{
+  const code=$("jCode").value.trim().toUpperCase(), name=$("jName").value.trim();
+  $("jErr").innerHTML="";
+  if(code.length!==4){ $("jErr").innerHTML=`<div class="err">Vul de code van vier letters in.</div>`; return }
+  if(!name){ $("jErr").innerHTML=`<div class="err">Vul je naam in.</div>`; return }
+  store.set("ig-myname",name); myCode=code;
+  $("jGo").disabled=true; $("jGo").textContent="Verbinden…";
+  try{ await loadScript(LIBS.peer) }catch{ $("jErr").innerHTML=`<div class="err">Kan niet verbinden. Controleer je internet.</div>`; $("jGo").disabled=false; $("jGo").textContent="Doe mee"; return }
+  connectToRoom(true);
+};
+function connectToRoom(first){
+  clearTimeout(retryT);
+  const go = ()=>{
+    const c = myPeer.connect(PEER_PREFIX+myCode,{reliable:true});
+    let opened=false;
+    const fail=setTimeout(()=>{ if(!opened){ try{c.close()}catch{} onLost(first) } },9000);
+    c.on("open",()=>{ opened=true; clearTimeout(fail); myConn=c; first=false; c.send({type:"hello",pid:myPid,name:store.get("ig-myname","Speler")}) });
+    c.on("data",onHostMsg);
+    c.on("close",()=>{ if(myConn===c){ myConn=null; onLost(false) } });
+  };
+  if(!myPeer || myPeer.destroyed){
+    myPeer = new Peer(undefined, PEER_OPTS);
+    myPeer.on("open",go);
+    myPeer.on("disconnected",()=>{ try{myPeer.reconnect()}catch{} });
+    myPeer.on("error",e=>{ if(e.type==="peer-unavailable") onLost(first,true) });
+  } else go();
+}
+function onLost(first,noRoom){
+  if(!myCode) return;
+  if(first){
+    $("jGo").disabled=false; $("jGo").textContent="Doe mee";
+    $("jErr").innerHTML=`<div class="err">${noRoom?"Deze code bestaat niet (meer). Controleer de code.":"Verbinden lukt niet. Probeer het opnieuw."}</div>`;
+    myCode=""; return;
+  }
+  $("phMsg").textContent="Verbinding kwijt. Opnieuw verbinden…";
+  retryT=setTimeout(()=>connectToRoom(false),2500);
+}
+function leaveRoom(){ myCode=""; clearTimeout(retryT); try{myConn&&myConn.close()}catch{} try{myPeer&&myPeer.destroy()}catch{} myPeer=null; myConn=null }
+function onHostMsg(d){
+  if(!d) return;
+  if(d.type==="refuse"||d.type==="kicked"){
+    const msg = d.type==="kicked" ? "De quizmaster heeft je uit het spel gehaald." : d.msg;
+    leaveRoom(); show("join"); $("jGo").disabled=false; $("jGo").textContent="Doe mee";
+    $("jErr").innerHTML=`<div class="err">${esc(msg)}</div>`; return;
+  }
+  if(d.type==="view"){ if(!$("phone").classList.contains("on")) show("phone"); renderPhone(d.v) }
+}
+function renderPhone(v){
+  $("phName").textContent=v.name; $("phDot").style.background=v.color; $("phPts").textContent=v.score;
+  $("phMsg").textContent=v.msg;
+  const bz=$("phBuzz"); bz.classList.toggle("hide",!v.buzz); bz.disabled=v.buzz!=="on"; bz.style.background=v.color;
+  const o=$("phOpts");
+  if(v.opts){
+    o.classList.remove("hide");
+    o.innerHTML=v.opts.map((t,k)=>`<button class="opt ${v.pick===k?"pick":""}" data-k="${k}" ${v.pick>=0?"disabled":""}>${esc(t)}</button>`).join("");
+  } else { o.classList.add("hide"); o.innerHTML="" }
+  const yb=$("phYear"), wasOpen=!yb.classList.contains("hide");
+  yb.classList.toggle("hide",!v.year);
+  if(v.year && (!wasOpen || lastView?.ykey!==v.ykey)) $("phYearIn").value="";
+  $("phReveal").innerHTML = v.reveal ? `<div class="reveal"><div><div class="ti">${esc(v.reveal.t)}</div><div>${esc(v.reveal.a)}</div><div class="yr">${esc(v.reveal.y)}</div>${v.reveal.line?`<div class="hint">${esc(v.reveal.line)}</div>`:""}</div></div>` : "";
+  lastView=v;
+}
+const toHost = m => { if(myConn&&myConn.open) myConn.send(m) };
+$("phBuzz").onclick=()=>{ toHost({type:"buzz"}); $("phBuzz").disabled=true; if(navigator.vibrate) try{navigator.vibrate(60)}catch{} };
+$("phOpts").onclick=e=>{ const b=e.target.closest(".opt"); if(!b||b.disabled)return; toHost({type:"answer",k:+b.dataset.k});
+  for(const x of $("phOpts").children) x.disabled=true; b.classList.add("pick") };
+function stepYear(input,d){ const v=parseInt(input.value)||1985; input.value=Math.min(2030,Math.max(1950,v+d)) }
+$("phYear").addEventListener("click",e=>{ const d=e.target.dataset.d; if(d) stepYear($("phYearIn"),+d) });
+$("phYearGo").onclick=()=>{ const y=parseInt($("phYearIn").value); if(!y){ $("phYearIn").focus(); return } toHost({type:"year",y}); $("phYear").classList.add("hide") };
+$("phYearSkip").onclick=()=>{ toHost({type:"year",y:null}); $("phYear").classList.add("hide") };
+
+/* ---------- Afspelen: één interface voor Apple Music en fragmenten ---------- */
+const PreviewPlayer = {
+  a:null,
+  async load(s){ this.stop(); this.a=new Audio(s.url); this.a.preload="auto" },
+  async start(){ this.a.currentTime=0; await this.a.play() },
+  async resume(){ await this.a.play() },
+  pause(){ if(this.a) this.a.pause() },
+  time(){ return this.a?this.a.currentTime:0 },
+  stop(){ if(this.a){ this.a.pause(); this.a.removeAttribute("src"); this.a=null } }
+};
+const MKPlayer = {
+  async load(s){ try{mk.stop()}catch{} await mk.setQueue({song:s.mk, startPlaying:false}) },
+  async start(){ if((mk.currentPlaybackTime||0)>0.3) await mk.seekToTime(0); await mk.play() },
+  async resume(){ await mk.play() },
+  pause(){ try{mk.pause()}catch{} },
+  time(){ return mk.currentPlaybackTime||0 },
+  stop(){ try{mk.stop()}catch{} }
+};
+
+/* ---------- Spelstatus ---------- */
+let G = null, P = PreviewPlayer, raf = 0, loadToken = 0, extraPool = [];
+
+$("start").onclick = startGame;
+$("again").onclick = startGame;
+$("toSetup").onclick = ()=>{ P.stop(); G=null; syncPhones(); show("setup") };
+$("lback").onclick = ()=>{ loadToken++; show("setup") };
+
+async function startGame(){
+  $("setupErr").innerHTML="";
+  const isRemote = remote();
+  if(isRemote){
+    if(!remotes.length){ show("setup"); $("setupErr").innerHTML=`<div class="err">Er doet nog niemand mee. Laat spelers eerst de code invullen.</div>`; return }
+    players = remotes.map(r=>r.name);
+  } else {
+    localPlayers = localPlayers.map((n,i)=>n.trim()||"Speler "+(i+1));
+    store.set("ig-players",localPlayers); drawPlayers();
+    players = [...localPlayers];
+  }
+  let pool;
+  if(cfg.src==="own") pool = own.map(s=>({...s}));
+  else if(cfg.src==="pl"){ if(!plSongs.length && !(await loadPlaylist())){ show("setup"); $("setupErr").innerHTML=`<div class="err">Laad eerst een Apple Music-playlist.</div>`; return } pool = plSongs.map(s=>({...s})) }
+  else pool = builtinPool().map(([a,t,y])=>({a,t,y}));
+  if(pool.length<2){ show("setup"); $("setupErr").innerHTML=`<div class="err">Er zijn te weinig nummers. Kies meer periodes of voeg nummers toe aan je lijst.</div>`; return }
+  extraPool = pool;
+  pool = shuffle(pool);
+  let want = Math.min(cfg.n, pool.length);
+  const turns = cfg.mode==="mc" && !isRemote;
+  if(turns) want = Math.max(Math.min(players.length,pool.length), Math.floor(want/players.length)*players.length);
+  show("loading"); $("lerr").innerHTML=""; $("lbar").style.width="0";
+  $("ltxt").textContent = mkReady ? "Nummers zoeken in Apple Music" : "Fragmenten ophalen uit de iTunes-catalogus";
+  const tok = ++loadToken, picked = []; let i = 0, netFails = 0;
+  const playable = s => mkReady ? !!s.mk : !!s.url;
+  const worker = async()=>{
+    while(picked.length<want && i<pool.length && tok===loadToken){
+      const s = pool[i++];
+      try{
+        if(!playable(s)){ const r = await resolve(s); if(r) Object.assign(s, mkReady?{mk:r.mk,art:s.art||r.art}:{url:r.url,art:s.art||r.art}) }
+        if(playable(s) && picked.length<want) picked.push(s);
+      }catch{ netFails++ }
+      $("lbar").style.width = Math.round(picked.length/want*100)+"%";
+      $("ltxt").textContent = `${picked.length} van ${want} nummers gevonden`;
+      if(netFails>=4 && !picked.length) return;
+    }
+  };
+  await Promise.all([worker(),worker(),worker(),worker()]);
+  if(tok!==loadToken) return;
+  if(picked.length < Math.min(want,2)){
+    $("lerr").innerHTML = `<div class="err">Het lukt niet om muziek op te halen. Controleer je internetverbinding en open de app in Safari, Chrome, Edge of Firefox.</div>`;
+    return;
+  }
+  P = mkReady ? MKPlayer : PreviewPlayer;
+  G = {songs:picked, i:0, score:players.map(()=>0), hits:[], mode:cfg.mode, remote:isRemote, turns, year:cfg.year, over:false};
+  $("srcTag").textContent = (mkReady ? "Apple Music: start vanaf het begin" : "Fragmenten: niet altijd het begin") + (isRemote?` · kamer ${roomCode}`:"");
+  $("keysHint").classList.toggle("hide",isRemote);
+  show("game"); drawPads(); newSong();
+}
+
+function drawScore(){
+  const turn = G.turns ? G.i % players.length : -1;
+  $("score").innerHTML = players.map((n,i)=>`<span class="${i===turn?"turn":""}"><i class="dot" style="background:${COLORS[i]}"></i>${esc(n)} · ${fmt(G.score[i])}</span>`).join("");
+  $("rnd").textContent = `Nummer ${G.i+1} / ${G.songs.length}`;
+}
+function drawPads(){
+  const showPads = G.mode==="buzz" || G.remote;
+  $("pads").style.display = showPads ? "" : "none";
+  $("pads").innerHTML = players.map((n,i)=>`<button class="pad" id="pad${i}" data-p="${i}" style="background:${COLORS[i]}">${G.remote?"":`<b>${KEYS[i]}</b>`}${esc(n)}<small id="padS${i}"></small></button>`).join("");
+}
+$("pads").addEventListener("click",e=>{const b=e.target.closest(".pad");if(b)buzz(+b.dataset.p)});
+
+const widths = (()=>{let prev=0;return STAGES.map(st=>{const v=st.s-prev;prev=st.s;return v})})();
+function drawMeter(){
+  $("meter").innerHTML = STAGES.map((st,k)=>`<div style="--w:${widths[k]}" class="${k<G.stage?"done":""}"><i id="m${k}"></i></div>`).join("");
+  $("meterlbl").innerHTML = STAGES.map((st,k)=>`<span style="--w:${widths[k]}">${k?"+5 sec":"3 sec"} · ${st.p} pt</span>`).join("");
+}
+
+async function newSong(){
+  P.stop(); cancelAnimationFrame(raf);
+  const s = G.songs[G.i];
+  Object.assign(G,{stage:0,heard:-1,out:new Set(),buzzed:-1,phase:"loading",opts:null,
+    ans:{}, right:new Map(), yearWait:new Set(), yearGuesses:{}, gain:{}});
+  $("lbltxt").textContent="?"; $("revealBox").innerHTML=""; $("opts").innerHTML="";
+  if(G.mode==="mc"){
+    const seen=new Set([norm(s.t)]), others=[];
+    for(const x of shuffle(G.songs.concat(extraPool))){ const k=norm(x.t); if(!seen.has(k)){seen.add(k);others.push(x)} if(others.length===3)break }
+    G.opts = shuffle([s,...others]);
+  }
+  drawScore(); drawMeter(); render();
+  try{ await P.load(s) }catch(e){ console.warn(e) }
+  if(!G || G.songs[G.i]!==s) return;
+  G.phase="ready"; render();
+}
+
+/* Speel tot de grens van de huidige fase (gemeten vanaf het begin van het nummer) */
+async function playStage(){
+  if(G.stage>=STAGES.length || G.phase==="playing") return;
+  const first = G.heard<0, st = STAGES[G.stage], k = G.stage;
+  G.heard = k; G.phase="playing";
+  if(G.mode==="mc" && !$("opts").innerHTML) drawOpts();
+  render();
+  try{ first ? await P.start() : await P.resume() }
+  catch(e){ G.phase = first?"ready":"paused"; if(first) G.heard=-1; render(); setStatus("Je browser blokkeerde het geluid. Tik nog een keer op de knop."); return }
+  if(G.phase!=="playing"){ P.pause(); return }
+  $("rec").classList.add("spin");
+  const from = k?STAGES[k-1].s:0;
+  const tick = ()=>{
+    if(G.phase!=="playing" || G.stage!==k) return;
+    const t = P.time();
+    const bar=$("m"+k); if(bar) bar.style.width = Math.max(0,Math.min(100,(t-from)/(st.s-from)*100))+"%";
+    if(t >= st.s){ P.pause(); stopSpin(); G.stage=k+1; G.phase="paused"; drawMeter(); render(); return }
+    raf = requestAnimationFrame(tick);
+  };
+  cancelAnimationFrame(raf); raf = requestAnimationFrame(tick);
+}
+function stopSpin(){ $("rec").classList.remove("spin"); cancelAnimationFrame(raf) }
+function halt(){ if(G.phase==="playing"){ P.pause(); stopSpin(); G.stage=G.heard+1; drawMeter() } }
+
+const pts = ()=>STAGES[Math.max(0,G.heard)].p;
+
+/* --- buzzer --- */
+function buzz(p){
+  if(!G || G.mode!=="buzz" || G.heard<0 || G.out.has(p) || G.buzzed>=0) return;
+  if(G.phase!=="playing" && G.phase!=="paused") return;
+  halt(); G.buzzed=p; G.phase="judge"; render();
+}
+function judge(ok){
+  const p=G.buzzed;
+  if(ok){ G.right.set(p,pts()); afterTitle(); return }
+  G.out.add(p); G.buzzed=-1;
+  if(G.out.size>=players.length){ reveal(); return }
+  G.phase = "paused"; render();
+}
+/* --- meerkeuze --- */
+function drawOpts(){
+  const hostClick = !G.remote;
+  $("opts").innerHTML = G.opts.map((o,k)=>`<button class="opt" data-k="${k}" ${hostClick?"":"disabled"}><b>${esc(o.t)}</b> · ${esc(o.a)}</button>`).join("");
+}
+function markOpts(){
+  const s=G.songs[G.i];
+  for(const x of $("opts").children){ x.disabled=true; if(G.opts[+x.dataset.k]===s) x.classList.add("right") }
+}
+$("opts").addEventListener("click",e=>{
+  const b=e.target.closest(".opt"); if(!b || G.remote || G.heard<0 || !(G.phase==="playing"||G.phase==="paused")) return;
+  const s=G.songs[G.i], o=G.opts[+b.dataset.k], p=G.i%players.length;
+  halt(); markOpts();
+  if(o===s){ G.right.set(p,pts()); afterTitle() }
+  else { b.classList.add("wrong"); G.ans[p]={k:+b.dataset.k}; reveal() }
+});
+function remoteAnswer(p,k){
+  if(G.mode!=="mc" || G.ans[p] || G.heard<0 || !(G.phase==="playing"||G.phase==="paused") || !(k>=0&&k<4)) return;
+  G.ans[p]={k, pts:pts()};
+  sendView(p); render();
+  const waiting = players.some((n,i)=>online(i) && !G.ans[i]);
+  if(!waiting) closeAnswers();
+}
+function closeAnswers(){
+  const s=G.songs[G.i];
+  halt(); markOpts();
+  for(const [p,a] of Object.entries(G.ans)) if(G.opts[a.k]===s) G.right.set(+p,a.pts);
+  afterTitle();
+}
+/* --- jaartal --- */
+function afterTitle(){
+  const s=G.songs[G.i];
+  if(G.year && s.y && G.right.size){
+    G.yearWait = new Set(G.right.keys()); G.phase="year"; render();
+    if(!G.remote) setTimeout(()=>{ const y=$("yIn"); if(y) y.focus() },50);
+  } else reveal();
+}
+function yearGuess(p,y){
+  if(G.phase!=="year" || !G.yearWait.has(p)) return;
+  G.yearGuesses[p] = (y>=1900&&y<=2100) ? y : null;
+  G.yearWait.delete(p);
+  if(!G.yearWait.size) reveal(); else render();
+}
+/* --- onthullen en punten verdelen --- */
+function reveal(){
+  const s=G.songs[G.i];
+  halt(); G.phase="reveal";
+  const res=[];
+  for(const [p,ps] of G.right){
+    const yg = G.yearGuesses[p] ?? null, yp = (yg!=null && s.y) ? yearPts(yg,s.y) : 0;
+    G.gain[p] = {pts:ps, yg, yp}; G.score[p] += ps + yp;
+    res.push({p,pts:ps,yg,yp});
+  }
+  G.hits.push({s,res});
+  if(G.mode==="mc") markOpts();
+  $("lbltxt").textContent = s.y?String(s.y):"♪";
+  const lines = res.map(r=>`<div><span style="color:${COLORS[r.p]};font-weight:700">${esc(players[r.p])}</span> +${fmt(r.pts)}${r.yg!=null?` · jaartal ${r.yg}: +${fmt(r.yp)}`:""}</div>`).join("");
+  $("revealBox").innerHTML = `<div class="reveal">${s.art?`<img src="${esc(s.art)}" alt="">`:""}
+    <div><div class="ti">${esc(s.t)}</div><div>${esc(s.a)}</div><div class="yr">${s.y||""}</div>${lines?`<div class="res">${lines}</div>`:""}</div></div>`;
+  P.resume().then(()=>$("rec").classList.add("spin")).catch(()=>{});
+  drawScore(); render();
+}
+
+function next(){
+  P.stop(); stopSpin();
+  if(G.i+1>=G.songs.length) return finish();
+  G.i++; newSong();
+}
+
+function setStatus(t){ $("status").innerHTML = t }
+function render(){
+  if(!G) return;
+  const ph = G.phase, cur = G.i%players.length;
+  const name = i => `<span style="color:${COLORS[i]}">${esc(players[i])}</span>`;
+  for(let i=0;i<players.length;i++){
+    const b=$("pad"+i), sm=$("padS"+i); if(!b) continue;
+    b.classList.toggle("out",G.out.has(i)); b.classList.toggle("hot",G.buzzed===i);
+    b.disabled = G.mode!=="buzz" || G.out.has(i) || !(ph==="playing"||ph==="paused");
+    let t = G.mode==="buzz" ? (G.out.has(i)?"eruit":"buzz!") : (G.ans[i]?"✓ geantwoord":"denkt na…");
+    if(ph==="year") t = G.yearWait.has(i)?"raadt jaartal…":G.right.has(i)?"✓ jaartal":"";
+    if(G.remote && !online(i)) t = "verbinding weg";
+    sm.textContent = t;
+  }
+  const more = G.stage<STAGES.length;
+  let c="";
+  if(ph==="loading"){ setStatus("Plaat opzetten…") }
+  else if(ph==="ready"){
+    setStatus(G.turns ? `${name(cur)} is aan de beurt. Luister goed…` : "Iedereen klaar? Je hoort de eerste 3 seconden.");
+    c=`<button class="acc big" id="bPlay">▶ Speel intro</button>`;
+  } else if(ph==="playing"){
+    setStatus(G.turns ? `${name(cur)}, welk nummer is dit?` : G.mode==="buzz" ? "Buzz zodra je het nummer herkent!" : `Kies op je telefoon! (${Object.keys(G.ans).length}/${players.length} geantwoord)`);
+  } else if(ph==="paused"){
+    if(G.turns) setStatus(`${name(cur)}, kies een antwoord of verleng de intro.`);
+    else if(G.mode==="mc") setStatus(`${Object.keys(G.ans).length} van ${players.length} hebben geantwoord. ${more?"Verleng de intro of onthul het antwoord.":"Tijd om te onthullen."}`);
+    else setStatus(more ? "Nog niemand? Buzz of verleng de intro." : "Dit is de hele intro. Buzz nu of geef het op.");
+    c = (more?`<button class="sun big" id="bMore">▶ Verleng met 5 sec (${STAGES[G.stage].p} pt)</button>`:"")
+      + (G.remote&&G.mode==="mc" ? `<button class="ghost" id="bClose">Onthul</button>` : `<button class="ghost" id="bGive">Geef op</button>`);
+  } else if(ph==="judge"){
+    setStatus(`${name(G.buzzed)} buzzt! Wat is de titel of de artiest? Dat levert ${pts()} pt op.`);
+    c=`<button class="acc big" id="bOk">✓ Goed</button><button class="ghost big" id="bBad">✗ Fout</button>`;
+  } else if(ph==="year"){
+    const w=[...G.yearWait];
+    if(G.remote){
+      setStatus(`Goed geraden! ${w.map(name).join(", ")} ${w.length>1?"raden":"raadt"} nu het jaartal op de telefoon…`);
+      c=`<button class="ghost" id="bYearSkip">Niet langer wachten</button>`;
+    } else {
+      setStatus(`Goed, ${name(w[0])}! +${G.right.get(w[0])} pt. In welk jaar kwam dit nummer uit? (+1 als het precies klopt, +½ als je er hooguit 2 jaar naast zit)`);
+      c=`<div class="yearbox"><button class="step" data-d="-1" aria-label="Jaar eerder">−</button><input id="yIn" type="number" inputmode="numeric" min="1950" max="2030" aria-label="Jaartal" placeholder="jaar"><button class="step" data-d="1" aria-label="Jaar later">+</button></div>
+         <button class="acc big" id="bYear">Bevestig</button><button class="ghost" id="bYearNo">Weet ik niet</button>`;
+    }
+  } else if(ph==="reveal"){
+    const winners=[...G.right.keys()];
+    setStatus(winners.length ? `${winners.map(i=>`${name(i)} +${fmt(G.gain[i].pts+G.gain[i].yp)}`).join(", ")}` :
+      G.turns ? `Helaas ${name(cur)}, dat is fout.` : "Helaas, niemand heeft punten gescoord.");
+    c=`<button class="acc big" id="bNext">${G.i+1>=G.songs.length?"Naar de uitslag":"Volgend nummer →"}</button>`;
+  }
+  $("ctl").innerHTML=c;
+  const on=(id,f)=>{const b=$(id); if(b) b.onclick=f};
+  on("bPlay",playStage); on("bMore",playStage); on("bGive",reveal); on("bClose",closeAnswers);
+  on("bOk",()=>judge(true)); on("bBad",()=>judge(false)); on("bNext",next);
+  on("bYear",()=>{ const y=parseInt($("yIn").value); if(!y){ $("yIn").focus(); return } yearGuess([...G.yearWait][0],y) });
+  on("bYearNo",()=>yearGuess([...G.yearWait][0],null));
+  on("bYearSkip",()=>{ for(const p of [...G.yearWait]) yearGuess(p,null) });
+  const yIn=$("yIn"); if(yIn) yIn.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); $("bYear").click() } });
+  syncPhones();
+}
+$("ctl").addEventListener("click",e=>{ const d=e.target.dataset.d; if(d && $("yIn")) stepYear($("yIn"),+d) });
+
+document.addEventListener("keydown",e=>{
+  if(!$("game").classList.contains("on") || e.target.tagName==="INPUT" || !G) return;
+  const k=e.key.toUpperCase(), p=KEYS.indexOf(k);
+  if(!G.remote && p>=0 && p<players.length && !e.repeat){ buzz(p); return }
+  if(e.key===" "){ e.preventDefault(); const b=$("bPlay")||$("bMore"); if(b)b.click() }
+  if(e.key==="Enter"){ const b=$("bNext"); if(b){e.preventDefault();b.click()} }
+});
+
+function finish(){
+  P.stop(); stopSpin(); G.over=true;
+  const rank = players.map((n,i)=>({n,i,s:G.score[i]})).sort((a,b)=>b.s-a.s);
+  const top = rank.filter(r=>r.s===rank[0].s);
+  $("winner").textContent = top.length>1 ? "Gelijkspel!" : `${rank[0].n} wint!`;
+  $("podium").innerHTML = rank.map((r,k)=>`<div class="prank"><span class="n">${k+1}</span>
+    <span><i class="dot" style="display:inline-block;vertical-align:-2px;margin-right:8px;background:${COLORS[r.i]}"></i>${esc(r.n)}</span><span class="pt">${fmt(r.s)}</span></div>`).join("");
+  $("hist").innerHTML = G.hits.map(h=>`<div><span class="yr" style="font-size:16px">${h.s.y||""}</span>
+    <span><b>${esc(h.s.t)}</b> · ${esc(h.s.a)}</span>
+    <span>${h.res.length?h.res.map(r=>`<span style="color:${COLORS[r.p]}">${esc(players[r.p])}</span> +${fmt(r.pts+r.yp)}`).join(", "):"—"}</span></div>`).join("");
+  show("end"); syncPhones();
+}
+
+/* ---------- Opstarten ---------- */
+drawPlayers(); drawOwn(); amRefresh(); drawRemotes();
+const urlCode = new URLSearchParams(location.search).get("code");
+if(urlCode){ $("jCode").value=urlCode.toUpperCase().slice(0,4); $("jName").value=store.get("ig-myname",""); show("join"); }
+else if(remote()) openRoom();
+const savedTok = store.get("ig-mktok","");
+if(savedTok && location.protocol.startsWith("http") && !urlCode) mkConfigure(savedTok).then(amRefresh).catch(()=>{});
+}
+</script>
+</body>
+</html>
