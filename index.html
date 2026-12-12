@@ -165,7 +165,15 @@ details ol{padding-left:20px}
         <li>Bonus voor het jaartal: precies goed is +1, en hooguit twee jaar ernaast is +½.</li>
         <li>Speel op één scherm, of laat iedereen meedoen met een eigen telefoon.</li>
       </ul>
-      <div class="ctl" style="margin-top:14px"><button class="ghost" id="goJoin">Meedoen met een code</button></div>
+      <div class="ctl" style="margin-top:14px"><button class="ghost" id="goJoin">Meedoen met een code</button><button class="ghost" id="resetBtn">↺ Reset</button></div>
+      <div class="note warn hide" id="resetBox" role="dialog" aria-labelledby="resetTitle">
+        <b id="resetTitle">Alles terugzetten naar het begin?</b>
+        <p style="margin:6px 0">De spelers en spelinstellingen gaan terug naar de standaard. Telefoons die meedoen worden losgekoppeld en je krijgt een nieuwe code.</p>
+        <label style="display:flex;gap:8px;align-items:center;min-height:36px"><input type="checkbox" id="rsOwn" style="width:22px;min-height:22px"> Ook mijn eigen lijst wissen</label>
+        <label style="display:flex;gap:8px;align-items:center;min-height:36px"><input type="checkbox" id="rsTok" style="width:22px;min-height:22px"> Ook het Apple Music-token wissen</label>
+        <div class="ctl" style="margin-top:8px"><button class="acc" id="rsYes">Ja, reset</button><button class="ghost" id="rsNo">Annuleer</button></div>
+      </div>
+      <div class="note good hide" id="resetDone">Alles is teruggezet.</div>
     </div>
   </div>
 
@@ -509,7 +517,8 @@ const PEER_OPTS = Object.assign({debug:0}, store.get("ig-peer",{}));
 
 /* ---------- Instellingen ---------- */
 let localPlayers = store.get("ig-players",["Speler 1","Speler 2"]);
-let cfg = Object.assign({mode:"buzz",src:"builtin",decs:["60","70","80","90","00"],nl:"all",n:15,where:"local",year:true}, store.get("ig-cfg",{}));
+const DEFAULT_CFG = {mode:"buzz",src:"builtin",decs:["60","70","80","90","00"],nl:"all",n:15,where:"local",year:true};
+let cfg = Object.assign({...DEFAULT_CFG}, store.get("ig-cfg",{}));
 let own = store.get("ig-own",[]);
 let plSongs = [];
 const saveCfg = ()=>store.set("ig-cfg",cfg);
@@ -1180,6 +1189,29 @@ function finish(){
     <span>${h.res.length?h.res.map(r=>`<span style="color:${COLORS[r.p]}">${esc(players[r.p])}</span> +${fmt(r.pts+r.yp)}`).join(", "):"—"}</span></div>`).join("");
   show("end"); syncPhones();
 }
+
+/* ---------- Reset ---------- */
+$("resetBtn").onclick=()=>{ $("resetDone").classList.add("hide"); $("rsOwn").checked=false; $("rsTok").checked=false; $("resetBox").classList.remove("hide"); $("rsNo").focus() };
+$("rsNo").onclick=()=>$("resetBox").classList.add("hide");
+$("rsYes").onclick=async()=>{
+  P.stop(); G=null; loadToken++;
+  // telefoons loskoppelen en de kamer sluiten
+  remotes.forEach((r,i)=>sendTo(i,{type:"kicked"}));
+  const old=remotes; remotes=[];
+  setTimeout(()=>{ old.forEach(r=>{ try{r.conn&&r.conn.close()}catch{} }); try{hostPeer&&hostPeer.destroy()}catch{} hostPeer=null },300);
+  try{ sessionStorage.removeItem("ig-room") }catch{}
+  roomCode=""; $("roomCode").textContent="····"; $("roomLink").textContent=""; $("qr").innerHTML=""; $("roomState").textContent="Kamer openen…";
+  // spelers en instellingen
+  localPlayers=["Speler 1","Speler 2"]; store.set("ig-players",localPlayers);
+  cfg={...DEFAULT_CFG, decs:[...DEFAULT_CFG.decs]}; saveCfg();
+  plSongs=[]; $("plUrl").value=""; store.set("ig-pl","");
+  for(const k in cache) delete cache[k]; try{ localStorage.removeItem("ig-cache2") }catch{}
+  if($("rsOwn").checked){ own=[]; store.set("ig-own",own); qResults=[]; $("qRes").innerHTML=""; $("q").value="" }
+  if($("rsTok").checked){ try{ localStorage.removeItem("ig-mktok"); if(mk) await mk.unauthorize() }catch{} $("amTok").value="" }
+  $("setupErr").innerHTML=""; $("ownPanel").open=false;
+  drawPlayers(); drawOwn(); drawRemotes(); amRefresh();
+  $("resetBox").classList.add("hide"); $("resetDone").classList.remove("hide");
+};
 
 /* ---------- Opstarten ---------- */
 drawPlayers(); drawOwn(); amRefresh(); drawRemotes();
