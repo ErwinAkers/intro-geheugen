@@ -492,9 +492,8 @@ const COLORS = ["#ffcf3f","#ff5a8a","#7be0a6","#6ec6ff","#ff9a4d","#c9a2ff","#f4
 const KEYS = ["A","L","Q","P","Z","M","V","N"];
 /* Intro: 3 seconden, daarna twee keer 5 seconden verlengen (tot 8 en 13 sec vanaf het begin) */
 const STAGES = [{s:3,p:3},{s:8,p:2},{s:13,p:1}];
-const PEER_PREFIX = "introgeheugen-v2-";
 const LIBS = {
-  peer: "https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js",
+  mqtt: "https://cdn.jsdelivr.net/npm/mqtt@5.16.1/dist/mqtt.min.js",
   qr: "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js",
   mk: "https://js-cdn.music.apple.com/musickit/v3/musickit.js"
 };
@@ -516,7 +515,6 @@ function loadScript(src){
   });
 }
 function show(id){for(const s of document.querySelectorAll(".screen"))s.classList.toggle("on",s.id===id);window.scrollTo(0,0)}
-const PEER_OPTS = Object.assign({debug:0}, store.get("ig-peer",{}));
 
 /* ---------- Instellingen ---------- */
 let localPlayers = store.get("ig-players",["Speler 1","Speler 2"]);
@@ -702,36 +700,74 @@ async function loadPlaylist(){
 $("plLoad").onclick=loadPlaylist;
 
 /* =====================================================================
-   SPELEN OP AFSTAND: dit apparaat is de kamer, telefoons verbinden via
-   een peer-to-peer-verbinding (PeerJS). Er is geen eigen server nodig.
+   SPELEN OP AFSTAND via een doorgeefserver (MQTT over een beveiligde
+   websocket). Werkt op elk netwerk: wifi, 4G of 5G. Geen account nodig.
    ===================================================================== */
-let hostPeer = null, roomCode = "", remotes = [];   // remotes: {pid,name,conn}
+const TOPIC = "introgeheugen/v3/";
+const BROKERS = store.get("ig-brokers", ["wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt"]);
+const T = {room:c=>TOPIC+c+"/room", host:c=>TOPIC+c+"/h", player:(c,p)=>TOPIC+c+"/p/"+p};
+const rid = () => Math.random().toString(36).slice(2,12);
+const ss = {get(k){try{return sessionStorage.getItem(k)}catch{return null}}, set(k,v){try{sessionStorage.setItem(k,v)}catch{}}, del(k){try{sessionStorage.removeItem(k)}catch{}}};
+let hostMq = null, roomCode = "", remotes = [], opening = false, lastSig = "";   // remotes: {pid,name,last}
+const hostId = ss.get("ig-hostid") || (()=>{const h=rid(); ss.set("ig-hostid",h); return h})();
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 const newCode = () => Array.from({length:4},()=>CODE_CHARS[Math.random()*CODE_CHARS.length|0]).join("");
 const joinUrl = c => location.origin+location.pathname+"?code="+c;
 
+/* verbinden met één doorgeefserver; geeft de verbonden client terug of faalt na 9 sec */
+function mqConnect(url, opts){
+  return new Promise((res,rej)=>{
+    const c = mqtt.connect(url, {connectTimeout:8000, reconnectPeriod:2000, keepalive:20, clean:true, clientId:"ig_"+rid(), ...opts});
+    const t = setTimeout(()=>{ c.end(true); rej(new Error("timeout")) },9000);
+    c.once("connect",()=>{ clearTimeout(t); res(c) });
+    c.on("error",()=>{});
+  });
+}
+/* wacht kort op het 'kamerbord' (een bewaard bericht) van een code */
+function readRoom(c,code,ms){
+  return new Promise(res=>{
+    let done=false;
+    const fin=v=>{ if(done)return; done=true; c.removeListener("message",onm); res(v) };
+    const onm=(t,b)=>{ if(t!==T.room(code)) return; const str=b.toString(); if(!str) return fin(null); try{ fin(JSON.parse(str)) }catch{ fin(null) } };
+    c.on("message",onm); c.subscribe(T.room(code),{qos:1}); setTimeout(()=>fin(null),ms);
+  });
+}
 async function openRoom(){
-  if(hostPeer && !hostPeer.destroyed) return;
+  if(hostMq || opening) return;
+  opening = true;
   $("roomState").textContent="Kamer openen…";
-  try{ await loadScript(LIBS.peer) }catch(e){ $("roomState").textContent="Spelen op afstand kan niet worden geladen. Controleer je internetverbinding."; return }
-  let code = sessionStorage.getItem("ig-room") || newCode();
-  const tryOpen = (attempt)=>{
-    const p = new Peer(PEER_PREFIX+code, PEER_OPTS);
-    p.on("open",()=>{
-      hostPeer=p; roomCode=code; sessionStorage.setItem("ig-room",code);
-      $("roomCode").textContent=code;
-      $("roomLink").textContent=joinUrl(code);
-      $("roomState").innerHTML = location.protocol.startsWith("http") ? "Kamer is open. Wacht tot iedereen erin zit." : "Let op: de app draait als los bestand. Zet de app online, anders kunnen telefoons de link niet openen. De code werkt wel.";
-      drawQR(joinUrl(code)); drawRemotes();
-    });
-    p.on("connection",onPlayerConn);
-    p.on("disconnected",()=>{ try{p.reconnect()}catch{} });
-    p.on("error",e=>{
-      if(e.type==="unavailable-id" && attempt<5){ p.destroy(); code=newCode(); sessionStorage.removeItem("ig-room"); tryOpen(attempt+1) }
-      else if(!hostPeer || hostPeer===p) $("roomState").textContent="Probleem met de verbinding ("+(e.type||"onbekend")+"). Probeer de pagina opnieuw te laden.";
-    });
-  };
-  tryOpen(0);
+  try{ await loadScript(LIBS.mqtt) }catch(e){ opening=false; $("roomState").textContent="Spelen op afstand kan niet worden geladen. Controleer je internetverbinding."; return }
+  let code = ss.get("ig-room") || newCode();
+  for(let attempt=0; attempt<6; attempt++){
+    let c=null;
+    for(const url of BROKERS){
+      // gaat de verbinding onverwacht dicht, dan haalt de server het kamerbord weg
+      try{ c = await mqConnect(url,{will:{topic:T.room(code), payload:"", retain:true, qos:1}}); break }catch{}
+    }
+    if(!c){ opening=false; $("roomState").textContent="Geen verbinding met de doorgeefserver. Controleer je internet en laad de pagina opnieuw."; return }
+    const board = await readRoom(c,code,1500);
+    if(board && board.host!==hostId && Date.now()-board.t < 12*3600e3){ c.end(true); code=newCode(); ss.del("ig-room"); continue }
+    if(!cfgRemoteWanted()){ c.end(true); opening=false; return }   // intussen teruggezet
+    hostMq=c; roomCode=code; ss.set("ig-room",code); opening=false;
+    const announce=()=>c.publish(T.room(code), JSON.stringify({host:hostId,t:Date.now()}), {retain:true,qos:1});
+    c.subscribe(T.host(code),{qos:1});
+    c.on("message",(t,b)=>{ if(t===T.host(code)) onPlayerMsg(b) });
+    c.on("connect",()=>{ announce(); setRoomState() });
+    c.on("offline",()=>{ $("roomState").textContent="Verbinding met de doorgeefserver kwijt. Opnieuw verbinden…" });
+    announce();
+    $("roomCode").textContent=code; $("roomLink").textContent=joinUrl(code);
+    setRoomState(); drawQR(joinUrl(code)); drawRemotes();
+    return;
+  }
+  opening=false; $("roomState").textContent="Er kon geen vrije code gevonden worden. Laad de pagina opnieuw.";
+}
+const cfgRemoteWanted = () => cfg.where==="remote";
+function setRoomState(){
+  $("roomState").innerHTML = location.protocol.startsWith("http") ? "Kamer is open. Spelers kunnen meedoen via wifi of mobiel internet." : "Let op: de app draait als los bestand. Zet de app online, anders kunnen telefoons de link niet openen. De code werkt wel.";
+}
+function closeRoom(){
+  const c=hostMq, code=roomCode; hostMq=null; roomCode="";
+  if(c){ try{ c.publish(T.room(code),"",{retain:true,qos:1},()=>c.end()) }catch{ try{c.end(true)}catch{} } }
 }
 async function drawQR(url){
   try{ await loadScript(LIBS.qr); const q=qrcode(0,"M"); q.addData(url); q.make(); $("qr").innerHTML=q.createSvgTag({cellSize:4,margin:2,scalable:true}) }
@@ -740,39 +776,43 @@ async function drawQR(url){
 function drawRemotes(){
   $("rlist").innerHTML = remotes.length ? remotes.map((r,i)=>`<div class="prow rem">
     <span class="dot" style="background:${COLORS[i]}"></span><b>${esc(r.name)}</b>
-    <span class="hint"><i class="on-dot ${r.conn&&r.conn.open?"":"off"}"></i>${r.conn&&r.conn.open?"verbonden":"weg"}</span>
+    <span class="hint"><i class="on-dot ${online(i)?"":"off"}"></i>${online(i)?"verbonden":"weg"}</span>
     <button class="x" data-kick="${i}" aria-label="Verwijder ${esc(r.name)}">✕</button></div>`).join("")
     : `<p class="hint">Nog niemand. Spelers verschijnen hier zodra ze meedoen.</p>`;
 }
-$("rlist").onclick=e=>{const i=e.target.dataset.kick; if(i===undefined)return; const r=remotes[+i];
-  try{ r.conn&&r.conn.send({type:"kicked"}); r.conn&&setTimeout(()=>r.conn.close(),300) }catch{} remotes.splice(+i,1); drawRemotes()};
-function onPlayerConn(conn){
-  // als een telefoon de verbinding niet rond krijgt, laat dat zien (meestal: ander netwerk)
-  const slow=setTimeout(()=>{ if(!conn.open) $("roomState").textContent="Een telefoon probeerde mee te doen, maar kon niet verbinden. Vraag diegene om op hetzelfde wifi-netwerk te gaan en het opnieuw te proberen." },12000);
-  conn.on("open",()=>clearTimeout(slow));
-  conn.on("data",d=>{
-    if(!d || typeof d!=="object") return;
-    let i = remotes.findIndex(r=>r.conn===conn);
-    if(d.type==="hello"){
-      const name = String(d.name||"").trim().slice(0,18) || "Speler";
-      i = remotes.findIndex(r=>r.pid===d.pid);
-      if(i<0){
-        if(remotes.length>=8) return conn.send({type:"refuse",msg:"De kamer is vol (8 spelers)."});
-        remotes.push({pid:String(d.pid), name, conn}); i=remotes.length-1;
-        // tijdens een lopend spel: direct meedoen, beginnend met 0 punten
-        if(G && G.remote && !G.over && i===players.length){ players.push(name); G.score.push(0); drawPads(); drawScore(); render() }
-      } else { remotes[i].conn=conn; if(!G || G.over) remotes[i].name=name }
-      drawRemotes(); sendView(i); return;
-    }
-    if(i<0 || !G || !G.remote) return;
-    if(d.type==="buzz") buzz(i);
-    else if(d.type==="answer") remoteAnswer(i, +d.k);
-    else if(d.type==="year") yearGuess(i, d.y==null?null:parseInt(d.y));
-  });
-  conn.on("close",()=>{ drawRemotes(); if(G) render() });
+$("rlist").onclick=e=>{const i=e.target.dataset.kick; if(i===undefined)return; sendTo(+i,{type:"kicked"}); remotes.splice(+i,1); drawRemotes()};
+function onPlayerMsg(buf){
+  let d; try{ d=JSON.parse(buf.toString()) }catch{ return }
+  if(!d || typeof d!=="object" || !d.pid) return;
+  const pid=String(d.pid).slice(0,24);
+  let i = remotes.findIndex(r=>r.pid===pid);
+  if(d.type==="hello"){
+    const name = String(d.name||"").trim().slice(0,18) || "Speler";
+    if(i<0){
+      if(remotes.length>=8) return publishTo(pid,{type:"refuse",msg:"De kamer is vol (8 spelers)."});
+      remotes.push({pid, name, last:Date.now()}); i=remotes.length-1;
+      // tijdens een lopend spel: direct meedoen, beginnend met 0 punten
+      if(G && G.remote && !G.over && i===players.length){ players.push(name); G.score.push(0); drawPads(); drawScore() }
+    } else { remotes[i].last=Date.now(); if(!G || G.over) remotes[i].name=name }
+    drawRemotes(); if(G && G.remote) render(); else sendView(i);
+    return;
+  }
+  if(i<0){ publishTo(pid,{type:"who"}); return }          // bijvoorbeeld na herladen: telefoon meldt zich opnieuw
+  const was=online(i); remotes[i].last = d.type==="bye" ? 0 : Date.now();
+  if(was!==online(i)){ drawRemotes(); if(G && G.remote) render() }
+  if(!G || !G.remote) return;
+  if(d.type==="buzz") buzz(i);
+  else if(d.type==="answer") remoteAnswer(i, +d.k);
+  else if(d.type==="year") yearGuess(i, d.y==null?null:parseInt(d.y));
 }
-const online = i => !!(remotes[i] && remotes[i].conn && remotes[i].conn.open);
-function sendTo(i,msg){ if(online(i)) try{ remotes[i].conn.send(msg) }catch{} }
+const publishTo = (pid,msg) => { if(hostMq) hostMq.publish(T.player(roomCode,pid), JSON.stringify(msg), {qos:1}) };
+const online = i => !!remotes[i] && Date.now()-remotes[i].last < 16000;
+function sendTo(i,msg){ if(remotes[i]) publishTo(remotes[i].pid,msg) }
+/* telefoons sturen elke 5 sec een teken van leven; wie 16 sec stil is, staat op 'weg' */
+setInterval(()=>{
+  const sig=remotes.map((r,i)=>online(i)?1:0).join("");
+  if(sig!==lastSig){ lastSig=sig; drawRemotes(); if(G && G.remote) render() }
+},3000);
 
 /* wat de telefoon van speler i moet laten zien */
 function phoneView(i){
@@ -811,57 +851,68 @@ function sendView(i){ sendTo(i,{type:"view",v:phoneView(i)}) }
 function syncPhones(){ remotes.forEach((r,i)=>sendView(i)) }
 
 /* ---------- Telefoonkant (speler) ---------- */
-let myPeer=null, myConn=null, myCode="", retryT=0, lastView=null;
-const myPid = store.get("ig-pid","") || (()=>{const p=Math.random().toString(36).slice(2,12); store.set("ig-pid",p); return p})();
+let myMq=null, myCode="", lastView=null, pingT=0, joinT=0, hostGone=false;
+const myPid = store.get("ig-pid","") || (()=>{const p=rid(); store.set("ig-pid",p); return p})();
 $("goJoin").onclick=()=>{ $("jName").value=store.get("ig-myname",""); show("join"); $("jCode").focus() };
 $("jBack").onclick=()=>{ leaveRoom(); show("setup") };
 $("jCode").addEventListener("input",e=>e.target.value=e.target.value.toUpperCase().replace(/[^A-Z]/g,""));
+function joinFail(msg){ $("jGo").disabled=false; $("jGo").textContent="Doe mee"; $("jErr").innerHTML=`<div class="err">${esc(msg)}</div>`; myCode="" }
 $("jGo").onclick=async()=>{
   const code=$("jCode").value.trim().toUpperCase(), name=$("jName").value.trim();
   $("jErr").innerHTML="";
   if(code.length!==4){ $("jErr").innerHTML=`<div class="err">Vul de code van vier letters in.</div>`; return }
   if(!name){ $("jErr").innerHTML=`<div class="err">Vul je naam in.</div>`; return }
-  store.set("ig-myname",name); myCode=code;
+  store.set("ig-myname",name); leaveRoom(); myCode=code;
   $("jGo").disabled=true; $("jGo").textContent="Verbinden…";
-  try{ await loadScript(LIBS.peer) }catch{ $("jErr").innerHTML=`<div class="err">Kan niet verbinden. Controleer je internet.</div>`; $("jGo").disabled=false; $("jGo").textContent="Doe mee"; return }
-  connectToRoom(true);
+  try{ await loadScript(LIBS.mqtt) }catch{ joinFail("Kan niet verbinden. Controleer je internet."); return }
+  joinRoom(code);
 };
-function connectToRoom(first){
-  clearTimeout(retryT);
-  const go = ()=>{
-    const c = myPeer.connect(PEER_PREFIX+myCode,{reliable:true});
-    let opened=false;
-    const fail=setTimeout(()=>{ if(!opened){ try{c.close()}catch{} onLost(first) } },9000);
-    c.on("open",()=>{ opened=true; clearTimeout(fail); myConn=c; first=false; c.send({type:"hello",pid:myPid,name:store.get("ig-myname","Speler")}) });
-    c.on("data",onHostMsg);
-    c.on("close",()=>{ if(myConn===c){ myConn=null; onLost(false) } });
-  };
-  if(!myPeer || myPeer.destroyed){
-    myPeer = new Peer(undefined, PEER_OPTS);
-    myPeer.on("open",go);
-    myPeer.on("disconnected",()=>{ try{myPeer.reconnect()}catch{} });
-    myPeer.on("error",e=>{ if(e.type==="peer-unavailable") onLost(first,true) });
-  } else go();
+/* zoek de kamer op alle doorgeefservers tegelijk en gebruik de server waar hij bestaat */
+function findRoom(code){
+  return new Promise(res=>{
+    let left=BROKERS.length, won=null, reached=false;
+    BROKERS.forEach(url=>{
+      mqConnect(url,{}).then(async c=>{
+        reached=true;
+        const board = won ? null : await readRoom(c,code,4000);
+        if(board && !won){ won=c; res({c,reached}) } else c.end(true);
+      }).catch(()=>{}).finally(()=>{ if(--left===0 && !won) res({c:null,reached}) });
+    });
+  });
 }
-function onLost(first,noRoom){
-  if(!myCode) return;
-  if(first){
-    $("jGo").disabled=false; $("jGo").textContent="Doe mee";
-    $("jErr").innerHTML=`<div class="err">${noRoom?"Deze code bestaat niet (meer). Controleer de code.":"Verbinden lukt niet. Zit je op hetzelfde wifi-netwerk als de spelleider? Met mobiele data lukt het soms niet. Probeer het daarna opnieuw."}</div>`;
-    myCode=""; return;
-  }
-  $("phMsg").textContent="Verbinding kwijt. Opnieuw verbinden…";
-  retryT=setTimeout(()=>connectToRoom(false),2500);
+async function joinRoom(code){
+  const {c,reached} = await findRoom(code);
+  if(myCode!==code){ if(c) c.end(true); return }
+  if(!c){ joinFail(reached ? "Deze code bestaat niet (meer). Controleer de code bij de spelleider." : "Geen verbinding met internet. Controleer je wifi of mobiele data."); return }
+  myMq=c; hostGone=false;
+  c.subscribe(T.player(code,myPid),{qos:1});
+  c.on("message",(t,b)=>{
+    if(t===T.player(code,myPid)){ try{ onHostMsg(JSON.parse(b.toString())) }catch{} }
+    else if(t===T.room(code)){
+      if(!b.length){ hostGone=true; if($("phone").classList.contains("on")) $("phMsg").textContent="De spelleider is even weg. Wacht tot die terug is." }
+      else if(hostGone){ hostGone=false; hello() }
+    }
+  });
+  const hello=()=>toHost({type:"hello",name:store.get("ig-myname","Speler")});
+  hello();
+  c.on("connect",hello);   // na een onderbreking: opnieuw aanmelden (abonnementen komen vanzelf terug)
+  c.on("offline",()=>{ if($("phone").classList.contains("on")) $("phMsg").textContent="Verbinding kwijt. Opnieuw verbinden…" });
+  clearInterval(pingT); pingT=setInterval(()=>toHost({type:"ping"}),5000);
+  clearTimeout(joinT); joinT=setTimeout(()=>{ if(myCode===code && !$("phone").classList.contains("on")){ leaveRoom(); joinFail("De spelleider reageert niet. Probeer het opnieuw.") } },12000);
 }
-function leaveRoom(){ myCode=""; clearTimeout(retryT); try{myConn&&myConn.close()}catch{} try{myPeer&&myPeer.destroy()}catch{} myPeer=null; myConn=null }
+function leaveRoom(){
+  clearInterval(pingT); clearTimeout(joinT);
+  if(myMq){ const c=myMq; toHost({type:"bye"}); myMq=null; setTimeout(()=>{ try{c.end()}catch{} },200) }
+  myCode="";
+}
 function onHostMsg(d){
   if(!d) return;
+  if(d.type==="who"){ toHost({type:"hello",name:store.get("ig-myname","Speler")}); return }
   if(d.type==="refuse"||d.type==="kicked"){
-    const msg = d.type==="kicked" ? "De quizmaster heeft je uit het spel gehaald." : d.msg;
-    leaveRoom(); show("join"); $("jGo").disabled=false; $("jGo").textContent="Doe mee";
-    $("jErr").innerHTML=`<div class="err">${esc(msg)}</div>`; return;
+    const msg = d.type==="kicked" ? "De spelleider heeft je uit het spel gehaald." : d.msg;
+    leaveRoom(); show("join"); joinFail(msg); return;
   }
-  if(d.type==="view"){ if(!$("phone").classList.contains("on")) show("phone"); renderPhone(d.v) }
+  if(d.type==="view"){ clearTimeout(joinT); if(!$("phone").classList.contains("on")) show("phone"); renderPhone(d.v) }
 }
 function renderPhone(v){
   $("phName").textContent=v.name; $("phDot").style.background=v.color; $("phPts").textContent=v.score;
@@ -878,7 +929,7 @@ function renderPhone(v){
   $("phReveal").innerHTML = v.reveal ? `<div class="reveal"><div><div class="ti">${esc(v.reveal.t)}</div><div>${esc(v.reveal.a)}</div><div class="yr">${esc(v.reveal.y)}</div>${v.reveal.line?`<div class="hint">${esc(v.reveal.line)}</div>`:""}</div></div>` : "";
   lastView=v;
 }
-const toHost = m => { if(myConn&&myConn.open) myConn.send(m) };
+const toHost = m => { if(myMq && myCode) myMq.publish(T.host(myCode), JSON.stringify({...m,pid:myPid}), {qos:1}) };
 $("phBuzz").onclick=()=>{ toHost({type:"buzz"}); $("phBuzz").disabled=true; if(navigator.vibrate) try{navigator.vibrate(60)}catch{} };
 $("phOpts").onclick=e=>{ const b=e.target.closest(".opt"); if(!b||b.disabled)return; toHost({type:"answer",k:+b.dataset.k});
   for(const x of $("phOpts").children) x.disabled=true; b.classList.add("pick") };
@@ -1228,10 +1279,9 @@ $("rsYes").onclick=async()=>{
   P.stop(); G=null; loadToken++;
   // telefoons loskoppelen en de kamer sluiten
   remotes.forEach((r,i)=>sendTo(i,{type:"kicked"}));
-  const old=remotes; remotes=[];
-  setTimeout(()=>{ old.forEach(r=>{ try{r.conn&&r.conn.close()}catch{} }); try{hostPeer&&hostPeer.destroy()}catch{} hostPeer=null },300);
-  try{ sessionStorage.removeItem("ig-room") }catch{}
-  roomCode=""; $("roomCode").textContent="····"; $("roomLink").textContent=""; $("qr").innerHTML=""; $("roomState").textContent="Kamer openen…";
+  remotes=[]; closeRoom();   // berichten gaan op volgorde: eerst 'kicked', dan de kamer dicht
+  ss.del("ig-room");
+  $("roomCode").textContent="····"; $("roomLink").textContent=""; $("qr").innerHTML=""; $("roomState").textContent="Kamer openen…";
   // spelers en instellingen
   localPlayers=["Speler 1","Speler 2"]; store.set("ig-players",localPlayers);
   cfg={...DEFAULT_CFG, decs:[...DEFAULT_CFG.decs]}; saveCfg();

@@ -15,9 +15,11 @@ Een muziek-introquiz voor 2 tot 8 spelers met hits uit 1960 t/m 2010.
 3. Spelers scannen de QR-code of openen de app en tikken op **Meedoen met een code**. Ze zien direct hun naam verschijnen.
 4. Start het spel. De muziek speelt alleen op het hoofdapparaat. Op de telefoons staan een grote buzzknop, de vier antwoorden of het invulveld voor het jaartal.
 
-Valt een telefoon even weg (scherm op slot, slecht bereik), dan verbindt hij vanzelf opnieuw met dezelfde naam en score.
+Valt een telefoon even weg (scherm op slot, slecht bereik), dan verbindt hij vanzelf opnieuw met dezelfde naam en score. Herlaad je het hoofdscherm, dan blijft de code hetzelfde en melden de telefoons zich vanzelf weer aan.
 
-De telefoons verbinden rechtstreeks met het hoofdapparaat (peer-to-peer via PeerJS). Je hebt dus geen eigen server nodig. Voor het opzetten van de verbinding gebruikt de app de gratis PeerJS-dienst. Dat werkt het best als iedereen op hetzelfde wifi-netwerk zit. Met mobiele data lukt het meestal ook, maar niet bij elke provider.
+Spelers kunnen meedoen via **wifi én mobiel internet (4G/5G)**. Ze hoeven niet op hetzelfde netwerk te zitten. De berichten (aanmelden, buzzen, antwoorden, jaartallen) lopen via een gratis openbare doorgeefserver (MQTT: eerst broker.emqx.io, en als die niet werkt broker.hivemq.com). Je hebt geen account of eigen server nodig. De muziek gaat niet via die server, want die speelt alleen op het hoofdapparaat.
+
+Let op: een openbare doorgeefserver is niet afgeschermd. Iemand die de code van je kamer kent, zou de berichten in principe kunnen meelezen. Er gaan alleen spelersnamen en antwoorden over, geen andere gegevens.
 
 ## Zonder of met Apple Music
 
