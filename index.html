@@ -109,6 +109,9 @@ details ol{padding-left:20px}
 .reveal .ti{font-size:20px;font-weight:700}
 .res{display:grid;gap:4px;margin-top:6px;font-size:15px}
 .yr{font-family:Bungee,sans-serif;color:var(--sun);font-size:22px}
+.ygrid{display:grid;gap:8px;width:100%;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}
+.ygrid label{display:grid;gap:4px;font-weight:700}
+.ygrid input{font-family:Bungee,sans-serif;font-size:20px;text-align:center}
 .yearbox{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .yearbox input{width:120px;font-family:Bungee,sans-serif;font-size:24px;text-align:center}
 .yearbox button.step{width:52px;padding:0;font-size:22px}
@@ -162,7 +165,7 @@ details ol{padding-left:20px}
       <p>Hoe goed ken jij de hits van 1960 tot en met 2010? Je hoort de eerste 3 seconden van een nummer. Herken je het niet, dan verleng je de intro twee keer met 5 seconden. Weet je de titel, dan kun je met het jaartal nog bonuspunten verdienen.</p>
       <ul class="rules">
         <li>Na 3 seconden raden levert 3 punten op, na 8 seconden 2 punten en na 13 seconden 1 punt.</li>
-        <li>Bonus voor het jaartal: precies goed is +1, en hooguit twee jaar ernaast is +½.</li>
+        <li>Heeft iemand de titel goed, dan mag iedereen het jaartal raden: precies goed is +1, en hooguit twee jaar ernaast is +½.</li>
         <li>Speel op één scherm, of laat iedereen meedoen met een eigen telefoon.</li>
       </ul>
       <div class="ctl" style="margin-top:14px"><button class="ghost" id="goJoin">Meedoen met een code</button><button class="ghost" id="resetBtn">↺ Reset</button></div>
@@ -791,12 +794,13 @@ function phoneView(i){
   }
   if(ph==="judge") return {...base, msg: G.buzzed===i ? "Jij buzzte! Zeg het antwoord hardop." : `${players[G.buzzed]} buzzt…`, buzz:"off"};
   if(ph==="year"){
-    if(G.yearWait.has(i)) return {...base, msg:"Goed! In welk jaar kwam dit nummer uit?", year:true, ykey:G.i};
-    return {...base, msg: G.right.has(i) ? "Jaartal verstuurd. Even wachten…" : "De anderen raden het jaartal…"};
+    const who=[...G.right.keys()].map(p=>players[p]).join(" en ");
+    if(G.yearWait.has(i)) return {...base, msg: G.right.has(i) ? "Goed! In welk jaar kwam dit nummer uit?" : `${who} had de titel goed. Raad jij het jaartal?`, year:true, ykey:G.i};
+    return {...base, msg:"Jaartal verstuurd. Even wachten op de anderen…"};
   }
   if(ph==="reveal"){
     const g=G.gain[i];
-    return {...base, msg: g ? `+${fmt(g.pts+(g.yp||0))} punten!` : (G.mode==="mc"&&G.ans[i]?"Helaas, fout.":"Geen punten dit keer."),
+    return {...base, msg: g ? (g.pts+g.yp>0 ? `+${fmt(g.pts+g.yp)} ${g.pts+g.yp===1?"punt":"punten"}!` : "Geen punten dit keer.") : (G.mode==="mc"&&G.ans[i]?"Helaas, fout.":"Geen punten dit keer."),
       reveal:{t:s.t,a:s.a,y:s.y||"",line:g&&g.yg!=null?`Jij zei ${g.yg}: +${fmt(g.yp)}`:""}};
   }
   return {...base, msg:""};
@@ -1065,8 +1069,10 @@ function closeAnswers(){
 function afterTitle(){
   const s=G.songs[G.i];
   if(G.year && s.y && G.right.size){
-    G.yearWait = new Set(G.right.keys()); G.phase="year"; render();
-    if(!G.remote) setTimeout(()=>{ const y=$("yIn"); if(y) y.focus() },50);
+    // iedereen mag het jaartal raden (op afstand: alleen wie nog verbonden is)
+    G.yearWait = new Set(players.map((n,i)=>i).filter(i=>!G.remote || online(i) || G.right.has(i)));
+    G.phase="year"; render();
+    if(!G.remote) setTimeout(()=>{ const y=$("y0"); if(y) y.focus() },50);
   } else reveal();
 }
 function yearGuess(p,y){
@@ -1080,15 +1086,16 @@ function reveal(){
   const s=G.songs[G.i];
   halt(); G.phase="reveal";
   const res=[];
-  for(const [p,ps] of G.right){
-    const yg = G.yearGuesses[p] ?? null, yp = (yg!=null && s.y) ? yearPts(yg,s.y) : 0;
+  players.forEach((n,p)=>{
+    const ps = G.right.get(p)||0, yg = G.yearGuesses[p] ?? null, yp = (yg!=null && s.y) ? yearPts(yg,s.y) : 0;
+    if(!G.right.has(p) && yg==null) return;
     G.gain[p] = {pts:ps, yg, yp}; G.score[p] += ps + yp;
     res.push({p,pts:ps,yg,yp});
-  }
+  });
   G.hits.push({s,res});
   if(G.mode==="mc") markOpts();
   $("lbltxt").textContent = s.y?String(s.y):"♪";
-  const lines = res.map(r=>`<div><span style="color:${COLORS[r.p]};font-weight:700">${esc(players[r.p])}</span> +${fmt(r.pts)}${r.yg!=null?` · jaartal ${r.yg}: +${fmt(r.yp)}`:""}</div>`).join("");
+  const lines = res.map(r=>`<div><span style="color:${COLORS[r.p]};font-weight:700">${esc(players[r.p])}</span> ${G.right.has(r.p)?`titel +${fmt(r.pts)}`:""}${G.right.has(r.p)&&r.yg!=null?" · ":""}${r.yg!=null?`jaartal ${r.yg}: +${fmt(r.yp)}`:""}</div>`).join("");
   $("revealBox").innerHTML = `<div class="reveal">${s.art?`<img src="${esc(s.art)}" alt="">`:""}
     <div><div class="ti">${esc(s.t)}</div><div>${esc(s.a)}</div><div class="yr">${s.y||""}</div>${lines?`<div class="res">${lines}</div>`:""}</div></div>`;
   P.resume().then(()=>$("rec").classList.add("spin")).catch(()=>{});
@@ -1124,7 +1131,7 @@ function render(){
     b.classList.toggle("out",G.out.has(i)); b.classList.toggle("hot",G.buzzed===i);
     b.disabled = G.mode!=="buzz" || G.out.has(i) || !(ph==="playing"||ph==="paused");
     let t = G.mode==="buzz" ? (G.out.has(i)?"eruit":"buzz!") : (G.ans[i]?"✓ geantwoord":"denkt na…");
-    if(ph==="year") t = G.yearWait.has(i)?"raadt jaartal…":G.right.has(i)?"✓ jaartal":"";
+    if(ph==="year") t = G.yearWait.has(i)?"raadt jaartal…":"✓ jaartal";
     if(G.remote && !online(i)) t = "verbinding weg";
     sm.textContent = t;
   }
@@ -1148,16 +1155,17 @@ function render(){
   } else if(ph==="year"){
     const w=[...G.yearWait];
     if(G.remote){
-      setStatus(`Goed geraden! ${w.map(name).join(", ")} ${w.length>1?"raden":"raadt"} nu het jaartal op de telefoon…`);
+      setStatus(`${[...G.right.keys()].map(name).join(" en ")} had de titel goed! Iedereen raadt nu het jaartal op de telefoon. Nog bezig: ${w.map(name).join(", ")}`);
       c=`<button class="ghost" id="bYearSkip">Niet langer wachten</button>`;
     } else {
-      setStatus(`Goed, ${name(w[0])}! +${G.right.get(w[0])} pt. Noem hardop het jaartal, dan vult de spelleider het in. (+1 als het precies klopt, +½ als je er hooguit 2 jaar naast zit)`);
-      c=`<div class="yearbox"><button class="step" data-d="-1" aria-label="Jaar eerder">−</button><input id="yIn" type="number" inputmode="numeric" min="1950" max="2030" aria-label="Jaartal" placeholder="jaar"><button class="step" data-d="1" aria-label="Jaar later">+</button></div>
-         <button class="acc big" id="bYear">Bevestig</button><button class="ghost" id="bYearNo">Weet ik niet</button>`;
+      const r0=[...G.right.keys()][0];
+      setStatus(`Goed, ${name(r0)}! +${G.right.get(r0)} pt. Nu mag iedereen het jaartal raden. Iedereen noemt hardop een jaar en de spelleider vult het in. Laat leeg wie het niet weet. (+1 als het precies klopt, +½ als je er hooguit 2 jaar naast zit)`);
+      c=`<div class="ygrid">${w.map(i=>`<label><span style="color:${COLORS[i]}">${esc(players[i])}</span><input id="y${i}" data-yp="${i}" type="number" inputmode="numeric" min="1950" max="2030" placeholder="jaar"></label>`).join("")}</div>
+         <button class="acc big" id="bYear">Bevestig jaartallen</button>`;
     }
   } else if(ph==="reveal"){
-    const winners=[...G.right.keys()];
-    setStatus(winners.length ? `${winners.map(i=>`${name(i)} +${fmt(G.gain[i].pts+G.gain[i].yp)}`).join(", ")}` :
+    const winners=Object.keys(G.gain).map(Number).filter(i=>G.gain[i].pts+G.gain[i].yp>0);
+    setStatus(winners.length ? `${winners.map(i=>`${name(i)} +${fmt(G.gain[i].pts+G.gain[i].yp)}`).join(", ")}` : G.right.size ? "Niemand had het jaartal goed." :
       G.turns ? `Helaas ${name(cur)}, dat is fout.` : "Helaas, niemand heeft punten gescoord.");
     c=`<button class="acc big" id="bNext">${G.i+1>=G.songs.length?"Naar de uitslag":"Volgend nummer →"}</button>`;
   }
@@ -1165,13 +1173,11 @@ function render(){
   const on=(id,f)=>{const b=$(id); if(b) b.onclick=f};
   on("bPlay",playStage); on("bMore",playStage); on("bGive",reveal); on("bClose",closeAnswers);
   on("bOk",()=>judge(true)); on("bBad",()=>judge(false)); on("bNext",next);
-  on("bYear",()=>{ const y=parseInt($("yIn").value); if(!y){ $("yIn").focus(); return } yearGuess([...G.yearWait][0],y) });
-  on("bYearNo",()=>yearGuess([...G.yearWait][0],null));
+  on("bYear",()=>{ const list=[...document.querySelectorAll("#ctl [data-yp]")].map(x=>[+x.dataset.yp,parseInt(x.value)||null]); for(const [p,y] of list) yearGuess(p,y) });
   on("bYearSkip",()=>{ for(const p of [...G.yearWait]) yearGuess(p,null) });
-  const yIn=$("yIn"); if(yIn) yIn.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); $("bYear").click() } });
+  for(const yi of document.querySelectorAll("#ctl [data-yp]")) yi.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); $("bYear").click() } });
   syncPhones();
 }
-$("ctl").addEventListener("click",e=>{ const d=e.target.dataset.d; if(d && $("yIn")) stepYear($("yIn"),+d) });
 
 document.addEventListener("keydown",e=>{
   if(!$("game").classList.contains("on") || e.target.tagName==="INPUT" || !G) return;
@@ -1190,7 +1196,7 @@ function finish(){
     <span><i class="dot" style="display:inline-block;vertical-align:-2px;margin-right:8px;background:${COLORS[r.i]}"></i>${esc(r.n)}</span><span class="pt">${fmt(r.s)}</span></div>`).join("");
   $("hist").innerHTML = G.hits.map(h=>`<div><span class="yr" style="font-size:16px">${h.s.y||""}</span>
     <span><b>${esc(h.s.t)}</b> · ${esc(h.s.a)}</span>
-    <span>${h.res.length?h.res.map(r=>`<span style="color:${COLORS[r.p]}">${esc(players[r.p])}</span> +${fmt(r.pts+r.yp)}`).join(", "):"—"}</span></div>`).join("");
+    <span>${h.res.some(r=>r.pts+r.yp>0)?h.res.filter(r=>r.pts+r.yp>0).map(r=>`<span style="color:${COLORS[r.p]}">${esc(players[r.p])}</span> +${fmt(r.pts+r.yp)}`).join(", "):"—"}</span></div>`).join("");
   show("end"); syncPhones();
 }
 
