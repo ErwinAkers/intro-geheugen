@@ -3,8 +3,8 @@
 Een muziek-introquiz voor 2 tot 8 spelers met hits uit 1960 t/m 2010.
 
 - Je hoort de eerste **3 seconden** van een nummer (3 punten). Daarna kun je twee keer **5 seconden verlengen**: tot 8 seconden (2 punten) en tot 13 seconden (1 punt).
-- **Jaartal raden** (aan of uit): zodra iemand de titel goed heeft, mag iedereen het jaar raden. Precies goed is +1, en hooguit twee jaar ernaast is +½. Op één apparaat noemt iedereen hardop een jaar en vult de spelleider het in, en met telefoons typt ieder het zelf in.
-- **Buzzer**: wie het eerst buzzt, mag antwoorden, en een quizmaster keurt het antwoord goed of fout.
+- **Jaartal raden** (aan of uit): zodra het nummer geraden is, mag iedereen het jaar raden. Precies goed is +1, en hooguit twee jaar ernaast is +½. Op één apparaat noemt iedereen hardop een jaar en vult de spelleider het in, en met telefoons typt ieder het zelf in.
+- **Buzzer**: wie het eerst buzzt, mag antwoorden, en de spelleider beoordeelt het antwoord. Titel én artiest goed levert alle punten op. Heeft iemand alleen de titel of alleen de artiest, dan krijgt die de helft en mogen de anderen buzzen voor het ontbrekende deel en de andere helft.
 - **Meerkeuze**: kiezen uit vier nummers. Op één apparaat gaat dat om de beurt, en met telefoons kiest iedereen tegelijk.
 - Nummers komen uit de **ingebouwde lijst** (256 hits uit de jaren 60 t/m 2010, waarvan 39 van Nederlandse artiesten, met een filter "Alleen Nederlandse artiesten"), je **eigen lijst** (doorzoek de hele Apple-catalogus) of een **Apple Music-playlist**.
 
