@@ -7,6 +7,7 @@ Een muziek-introquiz voor 2 tot 8 spelers met hits uit 1960 t/m 2010.
 - **Buzzer**: wie het eerst buzzt, mag antwoorden, en de spelleider beoordeelt het antwoord. Titel én artiest goed levert alle punten op. Heeft iemand alleen de titel of alleen de artiest, dan krijgt die de helft en mogen de anderen buzzen voor het ontbrekende deel en de andere helft.
 - **Meerkeuze**: kiezen uit vier nummers. Op één apparaat gaat dat om de beurt, en met telefoons kiest iedereen tegelijk.
 - Nummers komen uit de **ingebouwde lijst** (1126 hits uit de jaren 60 t/m 2010, waarvan 69 van Nederlandse artiesten, met een filter "Alleen Nederlandse artiesten"), je **eigen lijst** (doorzoek de hele Apple-catalogus) of een **Apple Music-playlist**.
+- De app onthoudt welke nummers al gespeeld zijn. Een volgend spel kiest eerst nummers die nog niet aan bod zijn geweest; pas als de selectie op is, komen de langst geleden gespeelde nummers terug. Met "Gespeelde nummers vergeten" (bij de selectie of via Reset) begin je opnieuw.
 
 ## Spelen op afstand (ieder op een eigen telefoon)
 

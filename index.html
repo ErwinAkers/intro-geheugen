@@ -26,6 +26,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 button.acc{background:var(--acc);color:#fff}
 button.sun{background:var(--sun);color:var(--deep)}
 button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px #ffffff40}
+button.linkbtn{background:none;box-shadow:none;border:0;padding:0;margin:0;min-height:0;width:auto;color:var(--sun);text-decoration:underline;font:inherit;cursor:pointer}
 button.big{font-size:20px;padding:16px 26px}
 button.sm{min-height:36px;padding:6px 12px;font-size:15px}
 :focus-visible{outline:3px solid var(--sun);outline-offset:3px}
@@ -173,6 +174,7 @@ details ol{padding-left:20px}
         <b id="resetTitle">Alles terugzetten naar het begin?</b>
         <p style="margin:6px 0">De spelers en spelinstellingen gaan terug naar de standaard. Telefoons die meedoen worden losgekoppeld en je krijgt een nieuwe code.</p>
         <label style="display:flex;gap:8px;align-items:center;min-height:36px"><input type="checkbox" id="rsOwn" style="width:22px;min-height:22px"> Ook mijn eigen lijst wissen</label>
+        <label style="display:flex;gap:8px;align-items:center;min-height:36px"><input type="checkbox" id="rsPlayed" style="width:22px;min-height:22px"> Ook vergeten welke nummers al gespeeld zijn</label>
         <label style="display:flex;gap:8px;align-items:center;min-height:36px"><input type="checkbox" id="rsTok" style="width:22px;min-height:22px"> Ook het Apple Music-token wissen</label>
         <div class="ctl" style="margin-top:8px"><button class="acc" id="rsYes">Ja, reset</button><button class="ghost" id="rsNo">Annuleer</button></div>
       </div>
@@ -802,6 +804,22 @@ const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">
 const shuffle = a => {a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const store = {get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 const norm = s => String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/\(.*?\)|\[.*?\]/g,"").replace(/&/g,"and").replace(/[^a-z0-9]+/g," ").trim();
+/* Gespeelde nummers: oudste eerst, zodat een volgend spel eerst nieuwe nummers kiest */
+const songKey = s => norm(s.a ?? s[0]) + "|" + norm(s.t ?? s[1]);
+let played = store.get("ig-played",[]);
+const playedSet = () => new Set(played);
+function markPlayed(s){ const k=songKey(s); played=played.filter(x=>x!==k); played.push(k); if(played.length>5000) played=played.slice(-5000); store.set("ig-played",played) }
+function drawPool(){
+  const ps = playedSet(), pool = builtinPool(), left = pool.filter(s=>!ps.has(songKey(s))).length;
+  $("poolInfo").innerHTML = `${pool.length} nummers in deze selectie` + (left<pool.length ? `, waarvan ${left} nog niet gespeeld. <button class="linkbtn" id="forgetBtn" type="button">Gespeelde nummers vergeten</button>` : ".");
+  const fb=$("forgetBtn"); if(fb) fb.onclick=()=>{ played=[]; store.set("ig-played",played); drawPool() };
+}
+function freshFirst(pool){
+  const rank = new Map(played.map((k,i)=>[k,i]));
+  const fresh = shuffle(pool.filter(s=>!rank.has(songKey(s))));
+  const old = pool.filter(s=>rank.has(songKey(s))).sort((x,y)=>rank.get(songKey(x))-rank.get(songKey(y)));
+  return fresh.concat(old);   // nieuw (willekeurig), daarna het langst geleden gespeeld
+}
 const BAD = /karaoke|live|remix|instrumental|cover|tribute|made famous|re-?recorded|acoustic|in the style/i;
 const fmt = n => String(Math.round(n*2)/2).replace(".",",");
 const yearPts = (g,y) => { const d=Math.abs(g-y); return d===0?1:d<=2?0.5:0 };
@@ -847,7 +865,7 @@ function syncSetup(){
   $("modeHint").textContent = cfg.mode==="buzz"
     ? "Wie het eerst buzzt, mag antwoorden. De quizmaster keurt het antwoord goed of fout."
     : remote() ? "Iedereen kiest tegelijk op de eigen telefoon uit vier nummers. Wie eerder antwoordt, krijgt meer punten." : "Om de beurt kiezen uit vier nummers.";
-  $("poolInfo").textContent = `${builtinPool().length} nummers in deze selectie.`;
+  drawPool();
   $("ownInfo").textContent = own.length ? `Je eigen lijst bevat ${own.length} nummers.` : "Je eigen lijst is nog leeg. Voeg hieronder nummers toe.";
   $("srcNote").className = "note " + (mkReady?"good":"warn");
   $("srcNote").innerHTML = mkReady
@@ -1281,7 +1299,7 @@ async function startGame(){
   else pool = builtinPool().map(([a,t,y])=>({a,t,y}));
   if(pool.length<2){ show("setup"); $("setupErr").innerHTML=`<div class="err">Er zijn te weinig nummers. Kies meer periodes of voeg nummers toe aan je lijst.</div>`; return }
   extraPool = pool;
-  pool = shuffle(pool);
+  pool = freshFirst(pool);
   let want = Math.min(cfg.n, pool.length);
   const turns = cfg.mode==="mc" && !isRemote;
   if(turns) want = Math.max(Math.min(players.length,pool.length), Math.floor(want/players.length)*players.length);
@@ -1335,6 +1353,7 @@ function drawMeter(){
 async function newSong(){
   P.stop(); cancelAnimationFrame(raf);
   const s = G.songs[G.i];
+  markPlayed(s); drawPool();
   Object.assign(G,{stage:0,heard:-1,out:new Set(),buzzed:-1,phase:"loading",opts:null,
     ans:{}, right:new Map(), yearWait:new Set(), yearGuesses:{}, gain:{}, part:{}, got:{t:-1,a:-1}});
   $("lbltxt").textContent="?"; $("revealBox").innerHTML=""; $("opts").innerHTML="";
@@ -1572,7 +1591,7 @@ function finish(){
 }
 
 /* ---------- Reset ---------- */
-$("resetBtn").onclick=()=>{ $("resetDone").classList.add("hide"); $("rsOwn").checked=false; $("rsTok").checked=false; $("resetBox").classList.remove("hide"); $("rsNo").focus() };
+$("resetBtn").onclick=()=>{ $("resetDone").classList.add("hide"); $("rsOwn").checked=false; $("rsTok").checked=false; $("rsPlayed").checked=false; $("resetBox").classList.remove("hide"); $("rsNo").focus() };
 $("rsNo").onclick=()=>$("resetBox").classList.add("hide");
 $("rsYes").onclick=async()=>{
   P.stop(); G=null; loadToken++;
@@ -1587,9 +1606,11 @@ $("rsYes").onclick=async()=>{
   plSongs=[]; $("plUrl").value=""; store.set("ig-pl","");
   for(const k in cache) delete cache[k]; try{ localStorage.removeItem("ig-cache2") }catch{}
   if($("rsOwn").checked){ own=[]; store.set("ig-own",own); qResults=[]; $("qRes").innerHTML=""; $("q").value="" }
+  if($("rsPlayed").checked){ played=[]; store.set("ig-played",played) }
   if($("rsTok").checked){ try{ localStorage.removeItem("ig-mktok"); if(mk) await mk.unauthorize() }catch{} $("amTok").value="" }
   $("setupErr").innerHTML=""; $("ownPanel").open=false;
   drawPlayers(); drawOwn(); drawRemotes(); amRefresh();
+  drawPool();
   $("resetBox").classList.add("hide"); $("resetDone").classList.remove("hide");
 };
 
