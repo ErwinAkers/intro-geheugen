@@ -1696,7 +1696,7 @@ $("plLoad").onclick=loadPlaylist;
    ===================================================================== */
 const TOPIC = "introgeheugen/v3/";
 const BROKERS = store.get("ig-brokers", ["wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt","wss://test.mosquitto.org:8081/mqtt"]);
-const T = {room:c=>TOPIC+c+"/room", host:c=>TOPIC+c+"/h", player:(c,p)=>TOPIC+c+"/p/"+p};
+const T = {room:c=>TOPIC+c+"/room", host:c=>TOPIC+c+"/h", player:(c,p)=>TOPIC+c+"/p/"+p, probe:c=>TOPIC+c+"/probe", pong:(c,n)=>TOPIC+c+"/pong/"+n};
 const rid = () => Math.random().toString(36).slice(2,12);
 const ss = {get(k){try{return sessionStorage.getItem(k)}catch{return null}}, set(k,v){try{sessionStorage.setItem(k,v)}catch{}}, del(k){try{sessionStorage.removeItem(k)}catch{}}};
 let hostMq = null, roomCode = "", remotes = [], opening = false, lastSig = "", beatT = 0;
@@ -1725,39 +1725,71 @@ function readRoom(c,code,ms){
     c.on("message",onm); c.subscribe(T.room(code),{qos:1}); setTimeout(()=>fin(null),ms);
   });
 }
+/* De spelleider staat op ALLE bereikbare doorgeefservers tegelijk, zodat elke telefoon
+   hem vindt, ook als die maar één van de servers kan bereiken. */
+function fanOut(){
+  const clients=[], urls=new Set();
+  return {clients, urls,
+    get connected(){ return clients.some(c=>c.connected) },
+    publish(t,m,o,cb){ clients.forEach(c=>{ try{ c.publish(t,m,o) }catch{} }); if(cb) setTimeout(cb,600) },
+    reconnect(){ clients.forEach(c=>{ if(!c.connected) try{ c.reconnect() }catch{} }) },
+    end(f){ clients.forEach(c=>{ try{ c.end(f) }catch{} }) }};
+}
+const boardMsg = () => JSON.stringify({host:hostId,t:Date.now()});
+function hostWire(fan, c, url, code){
+  fan.clients.push(c); fan.urls.add(url);
+  c.subscribe([T.host(code), T.probe(code)],{qos:1});
+  c.on("message",(t,b)=>{
+    if(hostMq!==fan) return;
+    if(t===T.host(code)) onPlayerMsg(b);
+    else if(t===T.probe(code)){ const n=b.toString().slice(0,16); if(/^[a-z0-9]+$/.test(n)) c.publish(T.pong(code,n),"1",{qos:0}) }
+  });
+  c.on("connect",()=>{ if(hostMq===fan){ c.publish(T.room(code),boardMsg(),{retain:true,qos:1}); setRoomState() } });
+  c.on("offline",()=>{ if(hostMq===fan) setRoomState() });
+  c.publish(T.room(code),boardMsg(),{retain:true,qos:1});
+  setRoomState();
+}
+function tryMoreBrokers(fan, code){
+  BROKERS.forEach(url=>{
+    if(fan.urls.has(url) || fan["try"+url]) return;
+    fan["try"+url]=1;
+    mqConnect(url,{}).then(c=>{ if(hostMq===fan) hostWire(fan,c,url,code); else c.end(true) }).catch(()=>{}).finally(()=>{ delete fan["try"+url] });
+  });
+}
 async function openRoom(){
   if(hostMq || opening) return;
   opening = true;
   $("roomState").textContent="Kamer openen…";
   try{ await loadScript(LIBS.mqtt) }catch(e){ opening=false; $("roomState").textContent="Spelen op afstand kan niet worden geladen. Controleer je internetverbinding."; return }
+  // met alle servers tegelijk verbinden; de eerste die lukt bepaalt of de code vrij is
+  const tries = BROKERS.map(url=>mqConnect(url,{}).then(c=>({c,url})));
+  let first=null;
+  try{ first = await Promise.any(tries) }catch{}
+  if(!first){ opening=false; $("roomState").textContent="Geen verbinding met de doorgeefservers. Controleer je internet en laad de pagina opnieuw."; return }
   let code = ss.get("ig-room") || newCode();
   for(let attempt=0; attempt<6; attempt++){
-    let c=null;
-    for(const url of BROKERS){
-      // geen 'laatste wil': valt de verbinding even weg (scherm uit, andere app), dan blijft de kamer bestaan
-      try{ c = await mqConnect(url,{}); break }catch{}
-    }
-    if(!c){ opening=false; $("roomState").textContent="Geen verbinding met de doorgeefserver. Controleer je internet en laad de pagina opnieuw."; return }
-    const board = await readRoom(c,code,1500);
-    if(board && board.host!==hostId && fresh(board)){ c.end(true); code=newCode(); ss.del("ig-room"); continue }
-    if(!cfgRemoteWanted()){ c.end(true); opening=false; return }   // intussen teruggezet
-    hostMq=c; roomCode=code; ss.set("ig-room",code); opening=false;
-    const announce=()=>c.publish(T.room(code), JSON.stringify({host:hostId,t:Date.now()}), {retain:true,qos:1});
-    c.subscribe(T.host(code),{qos:1});
-    c.on("message",(t,b)=>{ if(t===T.host(code)) onPlayerMsg(b) });
-    c.on("connect",()=>{ announce(); setRoomState() });
-    c.on("offline",()=>{ $("roomState").textContent="Verbinding met de doorgeefserver kwijt. Opnieuw verbinden…" });
-    announce(); clearInterval(beatT); beatT=setInterval(()=>{ if(c.connected) announce() },20000);
-    keepAwake();
-    $("roomCode").textContent=code; $("roomLink").textContent=joinUrl(code);
-    setRoomState(); drawQR(joinUrl(code)); drawRemotes();
-    return;
+    const board = await readRoom(first.c,code,1500);
+    if(board && board.host!==hostId && fresh(board)){ code=newCode(); ss.del("ig-room"); continue }
+    break;
   }
-  opening=false; $("roomState").textContent="Er kon geen vrije code gevonden worden. Laad de pagina opnieuw.";
+  first.c.unsubscribe(T.room(code));
+  if(!cfgRemoteWanted()){ opening=false; tries.forEach(t=>t.then(x=>x.c.end(true)).catch(()=>{})); return }   // intussen teruggezet
+  const fan=fanOut();
+  hostMq=fan; roomCode=code; ss.set("ig-room",code); opening=false;
+  hostWire(fan, first.c, first.url, code);
+  tries.forEach(t=>t.then(({c,url})=>{ if(c===first.c) return; if(hostMq===fan && !fan.urls.has(url)) hostWire(fan,c,url,code); else c.end(true) }).catch(()=>{}));
+  clearInterval(beatT);
+  beatT=setInterval(()=>{ if(hostMq!==fan) return; fan.clients.forEach(c=>{ if(c.connected) c.publish(T.room(code),boardMsg(),{retain:true,qos:1}) }); tryMoreBrokers(fan,code) },20000);
+  keepAwake();
+  $("roomCode").textContent=code; $("roomLink").textContent=joinUrl(code);
+  setRoomState(); drawQR(joinUrl(code)); drawRemotes();
 }
 const cfgRemoteWanted = () => cfg.where==="remote";
 function setRoomState(){
-  $("roomState").innerHTML = location.protocol.startsWith("http") ? "Kamer is open. Spelers kunnen meedoen via wifi of mobiel internet. Houd deze pagina open op dit scherm." : "Let op: de app draait als los bestand. Zet de app online, anders kunnen telefoons de link niet openen. De code werkt wel.";
+  if(!hostMq) return;
+  const n = hostMq.clients.filter(c=>c.connected).length;
+  if(!n){ $("roomState").textContent="Verbinding met de doorgeefservers kwijt. Opnieuw verbinden…"; return }
+  $("roomState").innerHTML = location.protocol.startsWith("http") ? `Kamer is open (${n} van ${BROKERS.length} doorgeefservers). Spelers kunnen meedoen via wifi of mobiel internet. Houd deze pagina open op dit scherm.` : "Let op: de app draait als los bestand. Zet de app online, anders kunnen telefoons de link niet openen. De code werkt wel.";
 }
 function closeRoom(){
   const c=hostMq, code=roomCode; hostMq=null; roomCode=""; clearInterval(beatT);
@@ -1861,16 +1893,32 @@ $("jGo").onclick=async()=>{
   try{ await loadScript(LIBS.mqtt) }catch{ joinFail("Kan niet verbinden. Controleer je internet."); return }
   joinRoom(code);
 };
-/* zoek de kamer op alle doorgeefservers tegelijk en gebruik de server waar hij bestaat */
+/* zoek de kamer op alle doorgeefservers tegelijk: via het kamerbord, of door de spelleider
+   rechtstreeks te vragen of hij er is (werkt ook als een server het bord niet bewaart) */
+function probeRoom(c,code,ms){
+  return new Promise(res=>{
+    const n=rid(); let done=false;
+    const fin=v=>{ if(done) return; done=true; c.removeListener("message",onm); try{ c.unsubscribe(T.pong(code,n)) }catch{} res(v) };
+    const onm=(t,b)=>{
+      if(t===T.pong(code,n)) return fin(true);
+      if(t===T.room(code) && b.length){ try{ if(fresh(JSON.parse(b.toString()))) fin(true) }catch{} }
+    };
+    c.on("message",onm);
+    const ask=()=>{ if(!done) c.publish(T.probe(code),n,{qos:0}) };
+    c.subscribe([T.room(code),T.pong(code,n)],{qos:1},()=>{ ask(); setTimeout(ask,1500); setTimeout(ask,3500) });
+    setTimeout(()=>fin(false),ms);
+  });
+}
+let lastReach="";
 function findRoom(code){
   return new Promise(res=>{
-    let left=BROKERS.length, won=null, reached=false;
+    let left=BROKERS.length, won=null, reached=0;
     BROKERS.forEach(url=>{
       mqConnect(url,{}).then(async c=>{
-        reached=true;
-        const board = won ? null : await readRoom(c,code,4000);
-        if(fresh(board) && !won){ won=c; res({c,reached}) } else c.end(true);
-      }).catch(()=>{}).finally(()=>{ if(--left===0 && !won) res({c:null,reached}) });
+        reached++;
+        const ok = won ? false : await probeRoom(c,code,6000);
+        if(ok && !won){ won=c; res({c,reached}) } else c.end(true);
+      }).catch(()=>{}).finally(()=>{ if(--left===0 && !won){ lastReach=`${reached} van ${BROKERS.length} doorgeefservers bereikt`; res({c:null,reached}) } });
     });
   });
 }
@@ -1878,7 +1926,7 @@ async function joinRoom(code){
   let {c,reached} = await findRoom(code);
   if(!c && reached && myCode===code){ $("jGo").textContent="Nog even zoeken…"; ({c,reached} = await findRoom(code)) }
   if(myCode!==code){ if(c) c.end(true); return }
-  if(!c){ joinFail(reached ? "Deze code bestaat niet (meer). Controleer de code bij de spelleider." : "Geen verbinding met internet. Controleer je wifi of mobiele data."); return }
+  if(!c){ joinFail(reached ? `Deze code is niet gevonden. Controleer de code, en of de pagina bij de spelleider open staat met "Kamer is open". (${lastReach})` : "Geen verbinding met internet. Controleer je wifi of mobiele data."); return }
   myMq=c; hostGone=false;
   c.subscribe(T.player(code,myPid),{qos:1});
   c.on("message",(t,b)=>{
